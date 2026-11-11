@@ -102,6 +102,10 @@ Order rule: **measure first, then build models.** No training before the Phase 2
 | 5 | Product and frontend | 9-13 | Job status UI, plain explanations, review queue, verify-by-hash page, accuracy dashboard. |
 | 6 | Operations | 12-16, then ongoing | Monitoring, drift checks, monthly refresh, runbooks, security pass, load test. |
 
+**Status (2026-11-11): phases 0-6 are built, tested and squashed into one commit on `main` (`59dd1f5`).**
+What is left is in `docs/HANDOFF.md`: labeled data, a trained model, registries, a web login, real Postgres and Docker runs.
+Phases 1, 2 and 4 cannot finish without the user's data and decisions. Do not invent data or numbers to close them.
+
 Full detail:
 - Master plan: `docs/plan/00-MASTER-PLAN.md`
 - Phase files: `docs/plan/phase-0-stabilize.md` … `phase-6-operations.md`
@@ -140,13 +144,13 @@ Design rules:
 
 ## 6. Execution rules
 
-1. Do not start a phase until the user says "start phase N".
-2. Work phases in order. Phases 3 and 4 may overlap only after Phase 2 exits.
+1. The phases are built. New work comes from `docs/HANDOFF.md` and the open items in `docs/plan/STATUS.md`. For anything new, plan first and keep the phase order idea: measure before you build models.
+2. Phase 2 (evaluation) must have real labeled data before any model work is claimed as an improvement.
 3. Before each task: read the phase file, then the code it names. Do not guess.
 4. Make surgical changes. One task per commit-sized diff.
 5. Mark a task done in `STATUS.md` only with proof: test output, build output, or exact diff.
 6. If a task needs data, a GPU, a paid service or a product decision, stop and ask.
-7. Do not commit or push unless the user asks. Never work on `main`; create a branch `phase-N-<name>` first.
+7. Do not open pull requests (the user's rule). Commit on a branch; push only when the user asks. When the user asks to push to `main`, make one normal (not forced) push.
 8. Never put user media in git. Never log or store raw exception text in the ledger or return it to clients.
 9. Before calling a phase done: tests, lint and typecheck pass, `securitymaxxing:diff` is clean, `STATUS.md` updated, scores re-estimated.
 
@@ -156,18 +160,35 @@ Design rules:
 
 Backend (run from `backend/`):
 ```bash
-python -m pip install -r requirements.txt
-python -m pytest -q
+python -m pip install -r requirements-dev.txt
+python -m pytest -q --basetemp=.pytest_tmp
+python -m ruff check app alembic tests eval scripts --select F
 python -m uvicorn app.main:app --reload --port 8000
 ```
-Frontend (run from `frontend/`):
+Workers, migrations, operations (from `backend/`):
+```bash
+python -m celery -A app.celery_app worker -l info -P solo
+python -m alembic upgrade head
+python -m app.services.drift_check
+python -m app.services.backup backup --to backups/today
+python -m app.services.rescore
+python scripts/load_test.py --n 50
+```
+Evaluation (from `backend/`, needs data in `eval/data/`; see `eval/README.md`):
+```bash
+python -m eval.make_splits eval/data/manifest.csv --seed 1337
+python -m eval.run_eval --manifest eval/data/manifest.csv --split val --out eval/results/val.json
+python -m eval.run_attacks --manifest eval/data/manifest.csv --split val
+```
+Frontend (from `frontend/`):
 ```bash
 npm install
 npm run dev
 npm run lint
+npx tsc --noEmit
 npm run build
 ```
-Both servers on Windows: `./s.ps1`
+Both servers on Windows: `./s.ps1`. Full stack with Docker (never run yet): `docker compose up --build` (see `.env.example`).
 
 ---
 
@@ -194,13 +215,20 @@ Both servers on Windows: `./s.ps1`
 
 ## 10. Known hazards
 
-- `pytest` on this machine can crash on temp cleanup (`PermissionError` in `pytest-of-jaswa`). Use `--basetemp=.pytest_tmp`.
-- `backend/storage/` and `*.db` were committed by mistake. Phase 0 stops tracking them.
-- Python here is 3.14. Target runtime is 3.12. Check library wheels before adding ML packages.
-- The working tree is far ahead of `HEAD`: signals were refactored into `heuristic_signals.py`. Commit on a branch before large changes.
+- `pytest` on this machine can crash on temp cleanup (`PermissionError`). Use `--basetemp=.pytest_tmp` and delete it afterwards.
+- Local Python is 3.14; CI and Docker use 3.12. Check library wheels before adding ML packages.
+- `gh` is not on PATH here: use `C:\Program Files\GitHub CLI\gh.exe`.
+- Long Bash commands that mix heredocs and Python code often fail to parse. Write files with the Write tool and run patch scripts instead.
+- The API port 8000 is not published by `docker-compose.yml` on purpose. The web app has no user login (`docs/plan/security-review.md`, finding 1).
+- Never commit `backend/storage/`, `*.db`, `ledger_anchor.jsonl`, `.env`. They are in `.gitignore`. Delete the anchor file together with the database it belongs to.
+- Scoring limits (`SCORING_MIN_EVIDENCE`, `SCORING_MAX_DISAGREEMENT`, `DHASH_MAX_DISTANCE`) and the confidence of each heuristic are uncalibrated placeholders.
+- The flaky-ledger-test fix (retry with backoff) may exist only on branch `docs/project-plan`: check `git log main -- backend/app/services/ledger_service.py`.
 
 ## 11. Related files
 
+- `docs/HANDOFF.md` — what is built and what only the user can do. Read it first.
+- `docs/plan/STATUS.md`, `docs/plan/security-review.md`, `docs/plan/capacity.md`, `docs/runbooks/` — progress, review findings, measurements, procedures.
+- `docs/spec/` — problem spec (placeholder niche) and competitor notes.
 - `backend/CLAUDE.md` — backend layout and rules.
 - `frontend/CLAUDE.md` — frontend layout and rules.
 - Legacy docs (`AUTHENTITRACE_25_PAGE_MASTER_DOCUMENTATION.md`, `COMPLETE_TECHNICAL_DOCUMENTATION.md`, `gemini.md`) describe a stack that is not built. Phase 0 moves them to `docs/archive/`.

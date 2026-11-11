@@ -3,31 +3,31 @@
 Read the root `CLAUDE.md` first. This file covers `backend/` only.
 
 ## Layout
-- `app/main.py` — app, CORS, lifespan (creates tables), routers under `/api/v1`.
-- `app/api/v1/endpoints/` — `upload.py` (POST /upload/), `reports.py` (GET /reports/{id}), `dashboard.py` (/metrics, /audit).
-- `app/services/` — `media_service.py` (save + hash), `verification_service.py` (pipeline), `scoring_engine.py`, `ledger_service.py`.
-- `app/signals/` — `base.py` (ISignalPlugin), `heuristic_signals.py` (Content, Reality, Behavioral, Network), `integrity.py`.
-- `app/models/ledger.py`, `app/schemas/verification.py`, `app/utils/security.py` (`calculate_ledger_hash`).
-- `tests/` — `test_ledger.py`, `test_forensic_signals.py`.
+- `app/main.py` — app, CORS, lifespan (check auth config, run Alembic migrations, purge old media, recover jobs). Every router except `/health` has the API-key check and the general rate limit.
+- `app/api/v1/endpoints/` — `jobs.py` (POST 202 + GET status), `upload.py` (older blocking call), `reports.py` (report, `/proof`, `/by-hash`), `reviews.py` (pending list, decisions), `dashboard.py` (metrics, audit, quality), `ops.py` (`/health` public, `/ops/metrics`).
+- `app/services/` — `media_service.py` (save, hash, type and size checks, retention), `verification_service.py` (`analyze_media` = signals + score, `process_verification` = + ledger), `scoring_engine.py` (abstain rules), `calibration.py`, `ledger_service.py` (chain, anchor, audit, proof, reviews), `job_runner.py`, `object_store.py` (local, S3), `rescore.py`, `drift.py` + `drift_check.py`, `backup.py`.
+- `app/signals/` — `base.py` (ISignalPlugin), `heuristic_signals.py`, `integrity.py`, `provenance.py` (C2PA), `registry.py`, `onnx_detector.py`.
+- `app/security.py` (API keys, rate limits), `app/metrics.py`, `app/celery_app.py`, `app/database/` (engine, `migrate.py`), `alembic/` (migrations).
+- `eval/` — evaluation harness (see `eval/README.md`). `scripts/load_test.py`. `registry/` — threat lists (empty on purpose).
+- `tests/` — one file per area; run all with `python -m pytest -q --basetemp=.pytest_tmp`.
 
 ## Data flow
-upload -> `save_upload_and_hash` -> `process_verification` -> signals (gather) -> `calculate_trust_score` -> `commit_verification` (hash chain) -> `ReportResponse`.
+upload -> `save_upload_and_hash` (type, size, pixel checks) -> job row -> `run_job` (in-process or Celery) -> `analyze_media` (signals in threads, timeout) -> `calculate_trust_score` (abstain or verdict) -> `commit_verification` (hash chain + anchor) -> report.
 
 ## Rules for this folder
-- Keep `ISignalPlugin` as the only signal interface. New signals implement it.
-- CPU work in a signal runs in `asyncio.to_thread` (Phase 3). Do not add new blocking code in `async def`.
-- Ledger writes go through `commit_verification` only. No other code writes `VerificationRecord`.
-- Hash payload fields: media_id, file_hash, score (2 decimals), risk, action, telemetry. Phase 3 adds `created_at` and a version. Update `calculate_ledger_hash` callers in `ledger_service.py` and `dashboard.py` together. They must stay identical.
-- Error messages to clients are fixed strings. Log details server-side.
-- Stored file extension comes from a fixed MIME map, never from the client filename.
-- Use an absolute path for the database. Never rely on the working directory.
+- Signals are stateless plugins behind `ISignalPlugin`. A check with no evidence returns `confidence=0`. It must never add positive evidence.
+- Only `commit_verification` and `commit_review` write ledger rows. Rows are append-only. Re-scoring and reviews add rows.
+- Hashed fields come from `payload_for()` only. Changing them needs a new `hash_version` and a verifier for old rows.
+- Schema changes are Alembic migrations (`alembic/versions`). Do not call `create_all` in the app.
+- Read ORM attributes into locals before the next `commit()`: sessions expire objects after commit (this caused a real bug).
+- Error messages to clients are fixed strings. Log details on the server. Never store exception text in the ledger.
+- Stored extension comes from the MIME map; the first bytes must match the declared type.
+- New env settings go in `.env.example` and the root README table.
+- Keys starting with `_` in `signal_telemetry` (`_decision`, `_review`) are not signals.
 
 ## Tests
-- Run: `python -m pytest -q` from `backend/`.
-- Async tests use `pytest-asyncio`. Dev packages belong in `requirements-dev.txt` (Phase 0).
-- Required coverage before Phase 3 exit: scoring rules, upload limits (413, 415), ledger fork under concurrent writers, `/audit` tamper detection.
+- Needs `requirements-dev.txt`. A test for each new branch. Use file-backed SQLite for concurrency tests (in-memory shares one connection).
+- Real-process checks done by hand: Redis + two Celery workers, a keyed backend behind the frontend proxy (see `docs/plan/capacity.md`, `docs/plan/STATUS.md`).
 
-## Phase map for this folder
-- Phase 0: gitignore, pins, dead code, error text.
-- Phase 3: seq column, single writer, anchor, jobs, workers, Postgres, versioning.
-- Phase 4: new detectors behind `ISignalPlugin`, fusion, abstain.
+## What needs the user (do not fake)
+Labeled data, a trained model and its sidecar JSON, registry entries, calibrated limits. See `docs/HANDOFF.md`.
