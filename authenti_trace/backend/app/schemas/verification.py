@@ -1,5 +1,5 @@
-from pydantic import BaseModel, Field
-from typing import Dict, Any, List, Optional
+from pydantic import BaseModel, Field, ConfigDict
+from typing import Dict, Any, Optional
 import datetime
 
 class SignalResult(BaseModel):
@@ -15,6 +15,8 @@ class ScoringResult(BaseModel):
     enforcement_action: str
 
 class ReportResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     media_reference_id: str
     file_hash: str
@@ -25,12 +27,3 @@ class ReportResponse(BaseModel):
     previous_hash: str
     current_hash: str
     created_at: datetime.datetime
-
-    class Config:
-        from_attributes = True
-
-class MediaUploadResponse(BaseModel):
-    media_id: str
-    file_hash: str
-    status: str
-    message: str

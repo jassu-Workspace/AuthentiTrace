@@ -3,13 +3,10 @@ import datetime
 from sqlalchemy import Column, String, Float, DateTime, JSON
 from app.database.database import Base
 
-def generate_uuid():
-    return str(uuid.uuid4())
-
 class VerificationRecord(Base):
     __tablename__ = "verification_ledger"
 
-    id = Column(String, primary_key=True, default=generate_uuid, index=True)
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()), index=True)
     media_reference_id = Column(String, index=True)
     file_hash = Column(String, nullable=False)
     
@@ -26,11 +23,3 @@ class VerificationRecord(Base):
     current_hash = Column(String, nullable=False)
     
     created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc))
-
-class SignalWeight(Base):
-    __tablename__ = "signals_weight"
-
-    id = Column(String, primary_key=True, default=generate_uuid)
-    signal_name = Column(String, unique=True, index=True)
-    current_weight = Column(Float, nullable=False)
-    updated_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc), onupdate=lambda: datetime.datetime.now(datetime.timezone.utc))

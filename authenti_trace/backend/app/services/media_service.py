@@ -1,66 +1,72 @@
+import hashlib
 import os
 import uuid
+from pathlib import Path
+
 import aiofiles
 from fastapi import UploadFile, HTTPException
-from app.utils.security import calculate_file_hash
-import hashlib
 
-STORAGE_DIR = "./storage" # Ensure directory exists
+from app.database.database import BACKEND_DIR
+
+STORAGE_DIR = os.getenv("STORAGE_DIR", str(BACKEND_DIR / "storage"))
 os.makedirs(STORAGE_DIR, exist_ok=True)
 
 MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
-ALLOWED_MIME_TYPES = {
-    "image/jpeg", 
-    "image/png", 
-    "image/webp", 
-    "video/mp4", 
-    "audio/mpeg"
+
+# Stored extension comes from the declared type, never from the client filename.
+# shortcut: the type is client-declared; byte-level sniffing (python-magic) is a later hardening step.
+MIME_TO_EXTENSION = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "video/mp4": "mp4",
+    "audio/mpeg": "mp3",
 }
 
-# In a true deployment, import magic to verify the true binary header
-# import magic 
 
 async def save_upload_and_hash(file: UploadFile) -> tuple[str, str, str]:
-    """Saves the uploaded file to disk and returns (media_id, file_path, file_hash)."""
-    
-    # 1. MIME Type Verification (Input validation)
-    if file.content_type not in ALLOWED_MIME_TYPES:
+    """Saves the uploaded file to disk and returns (media_id, file_path, file_hash).
+
+    On any failure the partial file is removed before the error propagates.
+    """
+    extension = MIME_TO_EXTENSION.get(file.content_type or "")
+    if extension is None:
         raise HTTPException(
-            status_code=415, 
-            detail=f"Unsupported file type: {file.content_type}. Allowed types are: {', '.join(ALLOWED_MIME_TYPES)}"
+            status_code=415,
+            detail=f"Unsupported file type. Allowed types are: {', '.join(MIME_TO_EXTENSION)}",
         )
 
     media_id = str(uuid.uuid4())
-    
-    # In production, replace split with strict `python-magic` byte parsing lookup map.
-    file_extension = file.filename.split('.')[-1] if file.filename and '.' in file.filename else 'bin'
-    file_path = os.path.join(STORAGE_DIR, f"{media_id}.{file_extension}")
-    
-    # Calculate hash incrementally and stream to disk to prevent OOM
+    file_path = os.path.join(STORAGE_DIR, f"{media_id}.{extension}")
+
+    # Hash incrementally while streaming to disk to avoid loading the file in memory
     sha256_hash = hashlib.sha256()
     total_size = 0
     chunk_size = 1024 * 1024  # 1 MB chunks
-    
-    async with aiofiles.open(file_path, 'wb') as out_file:
-        while True:
-            chunk = await file.read(chunk_size)
-            if not chunk:
-                break
-                
-            total_size += len(chunk)
-            
-            # Streaming validation hook
-            if total_size > MAX_FILE_SIZE_BYTES:
-                if os.path.exists(file_path):
-                    os.remove(file_path)
-                raise HTTPException(
-                    status_code=413, 
-                    detail=f"File content exceeds maximum allowed size of {MAX_FILE_SIZE_BYTES / (1024*1024)} MB."
-                )
-                
-            sha256_hash.update(chunk)
-            await out_file.write(chunk)
-    
-    file_hash = sha256_hash.hexdigest()
-    
-    return media_id, file_path, file_hash
+
+    try:
+        async with aiofiles.open(file_path, "wb") as out_file:
+            while True:
+                chunk = await file.read(chunk_size)
+                if not chunk:
+                    break
+
+                total_size += len(chunk)
+                if total_size > MAX_FILE_SIZE_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"File content exceeds maximum allowed size of {MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB.",
+                    )
+
+                sha256_hash.update(chunk)
+                await out_file.write(chunk)
+    except BaseException:
+        remove_file_quietly(file_path)
+        raise
+
+    return media_id, file_path, sha256_hash.hexdigest()
+
+
+def remove_file_quietly(path: str) -> None:
+    """Delete a stored file; ignore a missing file."""
+    Path(path).unlink(missing_ok=True)

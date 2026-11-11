@@ -1,9 +1,5 @@
-from typing import List, Dict, Any
+from typing import List, Dict
 from app.schemas.verification import SignalResult, ScoringResult
-
-
-def _clamp(value: float, min_value: float, max_value: float) -> float:
-    return max(min_value, min(value, max_value))
 
 def calculate_trust_score(signals: List[SignalResult], weights: Dict[str, float]) -> ScoringResult:
     """
@@ -23,8 +19,8 @@ def calculate_trust_score(signals: List[SignalResult], weights: Dict[str, float]
     critical_failure = False
 
     for signal in signals:
-        normalized_score = _clamp(float(signal.score), 0.0, 100.0)
-        normalized_confidence = _clamp(float(signal.confidence), 0.0, 1.0)
+        normalized_score = min(max(float(signal.score), 0.0), 100.0)
+        normalized_confidence = min(max(float(signal.confidence), 0.0), 1.0)
         base_weight = weights.get(signal.plugin_name, 1.0)
         
         # Effective weight scales with the signal's confidence
@@ -37,8 +33,12 @@ def calculate_trust_score(signals: List[SignalResult], weights: Dict[str, float]
         if normalized_score < 10.0 and normalized_confidence > 0.9:
             critical_failure = True
 
-    final_score = (total_weighted_score / total_effective_weight) if total_effective_weight > 0 else 0.0
-    
+    if total_effective_weight == 0:
+        # Every signal failed or has zero confidence: no evidence, so do not approve or restrict.
+        return ScoringResult(trust_score=0.0, risk_category="UNKNOWN", enforcement_action="MANUAL_REVIEW")
+
+    final_score = total_weighted_score / total_effective_weight
+
     if critical_failure:
         # Cap score at 20 if there's a critical, high-confidence fail (like a compromised cryptographic hash)
         final_score = min(final_score, 20.0)
