@@ -1,0 +1,23 @@
+# User media and local databases: never commit
+storage/
+backend/storage/
+*.db
+*.sqlite3
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.pytest_tmp/
+.venv/
+venv/
+
+# Tooling output
+graphify-out/
+outputs/
+eval/data/
+
+# Secrets
+.env
+.env.*
+!.env.example
