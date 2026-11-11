@@ -42,3 +42,4 @@ Current phase: Phase 0 done on branch `phase-0-stabilize` (not pushed). Waiting 
 - Found by that test: job id read after commit (fixed, regression test added); recovered jobs with missing media wrote ledger rows (now fail with MEDIA_MISSING).
 - Anchor file is a shortcut: anyone who can edit both the DB and the file can rewrite both. Copy it to storage the DB admin cannot write.
 - Not run: `securitymaxxing:diff`/`audit`/`ship-check` (required at Phase 3 end by CLAUDE.md), Python 3.12, frontend build after Phase 3 (no frontend change).
+- Phase 3 completed: Celery path (tested with a real Redis 3.0.504 and two worker processes: 50 jobs, audit intact), atomic job claiming, stale-job recovery, S3/local object stores (moto-tested), Postgres URL supported (untested, no Postgres here). 62 tests.

@@ -13,14 +13,14 @@ Legend: [x] done, [~] partly done (see note), [ ] not done.
 - [x] 3.5 Test: two concurrent writers produce no fork, and `/audit` stays clean. Test: deleting the last row is detected.
 
 ### Jobs and workers
-- [~] 3.6 (deviation: in-process asyncio runner behind `enqueue()`, Celery/Redis NOT added; new endpoint `POST /api/v1/jobs/`, old `/upload/` kept for the UI until Phase 5) Add Celery and Redis. `POST /upload/` saves the file, creates a job, returns `{job_id}` with 202.
+- [x] 3.6 (Celery path when `CELERY_BROKER_URL` is set, in-process runner otherwise; endpoint `POST /api/v1/jobs/`; old `/upload/` kept for the UI until Phase 5) Add Celery and Redis. `POST /upload/` saves the file, creates a job, returns `{job_id}` with 202.
 - [x] 3.7 `GET /jobs/{job_id}` returns status (`queued`, `running`, `done`, `failed`) and the report ID when done.
 - [x] 3.8 Each signal runs with a time limit. CPU work uses worker processes or `asyncio.to_thread`. A timeout or crash gives `confidence=0`.
 - [x] 3.9 Retries with limits and a dead-letter state. A failed job never writes a ledger row with fake scores.
 
 ### Storage and data
-- [~] 3.10 (partial: Alembic migrations done and `create_all` removed; Postgres NOT done, no Postgres available here, Docker daemon not running) Move SQLite to Postgres. Add Alembic migrations. Remove `create_all` from lifespan.
-- [~] 3.11 (partial: retention purge done, off by default; no object-storage/S3 adapter) Object storage interface. Retention rule: delete media after N days, keep the hash and report.
+- [~] 3.10 (Alembic done, `create_all` removed, `DATABASE_URL=postgresql+asyncpg://...` supported with `requirements-postgres.txt`; NOT run against a real Postgres: none available here) Move SQLite to Postgres. Add Alembic migrations. Remove `create_all` from lifespan.
+- [x] 3.11 (local and S3 stores, tested with moto; local purge off by default; S3 retention is a bucket lifecycle rule) Object storage interface. Retention rule: delete media after N days, keep the hash and report.
 - [x] 3.12 `/dashboard/metrics` as one grouped query. `/dashboard/audit` paginated or streamed.
 
 ### Versioning
@@ -29,7 +29,7 @@ Legend: [x] done, [~] partly done (see note), [ ] not done.
 
 ## Exit criteria
 - 50 simultaneous uploads: API stays responsive, no 5xx, p95 recorded.
-- Two worker processes: `/audit` clean, no chain fork. (Verified by 8 independent connections without a shared lock, not by real OS processes.)
+- Two worker processes: `/audit` clean, no chain fork. (Verified two ways: 8 independent connections without a shared lock, and a real run with Redis, the API and two Celery worker processes: 50 jobs done, audit intact.)
 - Deleted tail rows are detected.
 - Tests cover scoring, upload limits, job lifecycle, ledger fork and truncation.
 - Audit findings 2 (storage and query parts), 3, 4, 8 closed.

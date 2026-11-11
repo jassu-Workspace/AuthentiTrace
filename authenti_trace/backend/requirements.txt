@@ -10,3 +10,5 @@ Pillow==12.3.0
 scipy==1.18.0
 opencv-python-headless==5.0.0.93
 alembic==1.19.1
+celery==5.6.3
+redis==6.4.0
