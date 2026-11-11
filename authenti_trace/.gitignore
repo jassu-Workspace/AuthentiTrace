@@ -15,7 +15,8 @@ venv/
 # Tooling output
 graphify-out/
 outputs/
-eval/data/
+**/eval/data/
+**/eval/results/
 
 # Secrets
 .env

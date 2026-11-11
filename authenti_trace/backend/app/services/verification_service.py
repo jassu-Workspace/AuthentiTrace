@@ -11,10 +11,11 @@ Acts as the central architectural bridge across the AuthentiTrace subsystems:
 
 import asyncio
 import logging
+import os
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Tuple
 
-from app.schemas.verification import SignalResult, ReportResponse
+from app.schemas.verification import SignalResult, ScoringResult, ReportResponse
 from app.services.scoring_engine import calculate_trust_score
 from app.services.ledger_service import commit_verification
 
@@ -43,23 +44,31 @@ SIGNAL_WEIGHTS = {
     "IntegritySignal": 1.3
 }
 
-async def process_verification(db: AsyncSession, media_id: str, file_path: str, file_hash: str) -> ReportResponse:
+SIGNAL_TIMEOUT_SECONDS = float(os.getenv("SIGNAL_TIMEOUT_SECONDS", "60"))
+
+
+async def _run_plugin(plugin: ISignalPlugin, file_path: str, file_hash: str) -> SignalResult:
+    """Run one plugin in a worker thread so its CPU work cannot block the event loop.
+
+    shortcut: a timed-out thread keeps running until it finishes (threads cannot be killed);
+    move signals to separate worker processes (Celery) if that becomes a resource problem.
     """
-    Central pipeline orchestrator:
-    - Runs independent forensic plugins concurrently via asyncio.gather.
-    - Computes confidence-weighted trust score via calculate_trust_score.
-    - Persists verification outcomes into cryptographic ledger via commit_verification.
-    - Returns serialized ReportResponse for frontend display.
-    """
-    
-    # Run all signal plugins concurrently
-    tasks = [plugin.analyze(media_path=file_path, file_hash=file_hash) for plugin in PLUGINS]
-    gathered_results = await asyncio.gather(*tasks, return_exceptions=True)
+    def call() -> SignalResult:
+        return asyncio.run(plugin.analyze(media_path=file_path, file_hash=file_hash))
+
+    return await asyncio.wait_for(asyncio.to_thread(call), timeout=SIGNAL_TIMEOUT_SECONDS)
+
+
+async def analyze_media(file_path: str, file_hash: str) -> Tuple[List[SignalResult], ScoringResult]:
+    """Run every signal and score the result. No database access (also used by the eval harness)."""
+    gathered_results = await asyncio.gather(
+        *[_run_plugin(plugin, file_path, file_hash) for plugin in PLUGINS], return_exceptions=True
+    )
 
     signal_results: List[SignalResult] = []
     for plugin, result in zip(PLUGINS, gathered_results):
-        if isinstance(result, Exception):
-            # A failed signal carries zero weight. Keep exception text out of the ledger and the API.
+        if isinstance(result, BaseException):
+            # A failed or timed-out signal carries zero weight. Keep exception text out of the ledger and the API.
             logger.error("Signal %s failed", plugin.name, exc_info=result)
             signal_results.append(
                 SignalResult(
@@ -72,16 +81,25 @@ async def process_verification(db: AsyncSession, media_id: str, file_path: str, 
             )
         else:
             signal_results.append(result)
-    
+
+    return signal_results, calculate_trust_score(signal_results, SIGNAL_WEIGHTS)
+
+
+async def process_verification(db: AsyncSession, media_id: str, file_path: str, file_hash: str) -> ReportResponse:
+    """
+    Central pipeline orchestrator:
+    - Runs the signals (analyze_media) and computes the confidence-weighted trust score.
+    - Persists the outcome into the cryptographic ledger via commit_verification.
+    - Returns serialized ReportResponse for frontend display.
+    """
+    signal_results, scoring_result = await analyze_media(file_path, file_hash)
+
     # Compile telemetry JSON directly from models
     telemetry: Dict[str, Any] = {
         result.plugin_name: result.model_dump()
         for result in signal_results
     }
-    
-    # Calculate weighted trust score
-    scoring_result = calculate_trust_score(signal_results, SIGNAL_WEIGHTS)
-    
+
     # Commit to Tamper-Evident Ledger
     ledger_record = await commit_verification(
         db=db,

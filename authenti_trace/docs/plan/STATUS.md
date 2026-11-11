@@ -8,7 +8,7 @@ Current phase: Phase 0 done on branch `phase-0-stabilize` (not pushed). Waiting 
 |---|---|---|---|
 | 0 Stabilize | done | phase-0-stabilize | 24 backend tests pass; ruff F clean; `npm run lint` 0 errors (1 `<img>` warning); `npm run build` ok; upload smoke test ok |
 | 1 Problem | drafted, awaiting approval | phase-1-spec | `docs/spec/problem-spec.md`. Niche is a provisional default. 1.1, 1.4, 1.5 still open |
-| 2 Evaluation | not started | — | needs user: data |
+| 2 Evaluation | tooling done, baseline blocked | phase-2-eval | `backend/eval/` (metrics, make_splits, run_eval) + 11 tests. Baseline needs user data: see `docs/plan/baseline.md` |
 | 3 Architecture | not started | — | — |
 | 4 Detection | not started | — | needs user: data, GPU |
 | 5 Product | not started | — | — |
@@ -36,3 +36,4 @@ Current phase: Phase 0 done on branch `phase-0-stabilize` (not pushed). Waiting 
 - Added: scoring returns `UNKNOWN` / `MANUAL_REVIEW` when every signal has zero confidence.
 - Not run: `securitymaxxing:diff`, a fresh-clone install test, Python 3.12 run (local Python is 3.14).
 - Phase 1: spec drafted with a provisional niche (claim/listing photos). No numbers invented. Competitor research not done.
+- Phase 2: harness built (`backend/eval/`). `analyze_media()` split from the ledger path; signals run in threads with a timeout. No baseline: no labeled data.
