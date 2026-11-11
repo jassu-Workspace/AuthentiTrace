@@ -1,12 +1,13 @@
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 
 from app.database.database import engine
 from app.database.migrate import upgrade_to_head
-from app.api.v1.endpoints import upload, dashboard, reports, jobs, reviews
+from app.api.v1.endpoints import upload, dashboard, reports, jobs, reviews, ops
+from app.security import rate_limit_general, warn_if_open
 from app.services.job_runner import recover_jobs
 from app.services.media_service import purge_expired_media
 
@@ -24,6 +25,7 @@ def get_allowed_origins() -> list[str]:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    warn_if_open()
     await upgrade_to_head()  # schema is owned by Alembic migrations
     purge_expired_media()
     await recover_jobs()
@@ -47,11 +49,14 @@ app.add_middleware(
 )
 
 # Include Routers
-app.include_router(upload.router, prefix="/api/v1/upload", tags=["Upload & Verify"])
-app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["Background Jobs"])
-app.include_router(reviews.router, prefix="/api/v1/reviews", tags=["Human Review"])
-app.include_router(reports.router, prefix="/api/v1/reports", tags=["Explainability Reports"])
-app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["Monitoring Dashboard"])
+protected = [Depends(rate_limit_general)]  # API-key check, then the general rate limit
+app.include_router(ops.public_router, prefix="/api/v1", tags=["Operations"])
+app.include_router(ops.router, prefix="/api/v1/ops", tags=["Operations"], dependencies=protected)
+app.include_router(upload.router, prefix="/api/v1/upload", tags=["Upload & Verify"], dependencies=protected)
+app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["Background Jobs"], dependencies=protected)
+app.include_router(reviews.router, prefix="/api/v1/reviews", tags=["Human Review"], dependencies=protected)
+app.include_router(reports.router, prefix="/api/v1/reports", tags=["Explainability Reports"], dependencies=protected)
+app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["Monitoring Dashboard"], dependencies=protected)
 
 if __name__ == "__main__":
     uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)

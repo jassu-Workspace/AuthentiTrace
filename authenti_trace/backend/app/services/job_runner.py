@@ -14,6 +14,7 @@ from typing import Callable
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import metrics
 from app.celery_app import BROKER_URL, verify_job
 from app.database.database import SessionLocal
 from app.models.ledger import VerificationJob, utcnow
@@ -73,9 +74,11 @@ async def run_job(job_id: str, session_factory: Callable[[], AsyncSession] = Ses
                     await db.rollback()
                     continue
                 await _set(db, job_id, status="done", report_id=report.id)
+                metrics.inc("authentitrace_jobs_finished_total", status="done")
                 return
 
             await _set(db, job_id, status="failed", error="VERIFICATION_FAILED")
+            metrics.inc("authentitrace_jobs_finished_total", status="failed")
             await asyncio.to_thread(store.delete, key)
         finally:
             if store.remote and local_path:

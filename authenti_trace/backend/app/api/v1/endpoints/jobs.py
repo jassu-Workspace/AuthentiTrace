@@ -12,6 +12,7 @@ from app.models.ledger import VerificationJob
 from app.schemas.verification import JobResponse
 from app.services.job_runner import enqueue
 from app.services.media_service import remove_file_quietly, save_upload_and_hash
+from app.security import rate_limit_uploads
 from app.services.object_store import store
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,9 @@ router = APIRouter()
 
 
 @router.post("/", response_model=JobResponse, status_code=202, summary="Upload media and start verification")
-async def create_job(file: UploadFile = File(...), db: AsyncSession = Depends(get_db)):
+async def create_job(
+    file: UploadFile = File(...), db: AsyncSession = Depends(get_db), _caller: str = Depends(rate_limit_uploads)
+):
     """Returns at once with a job id. Poll GET /jobs/{id}; when done it carries the report id."""
     media_id, file_path, file_hash = await save_upload_and_hash(file)
     try:

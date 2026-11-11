@@ -5,6 +5,7 @@ import sqlite3
 import time
 
 import pytest
+from PIL import Image
 import pytest_asyncio
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -32,6 +33,11 @@ async def factory(tmp_path):
         await conn.run_sync(Base.metadata.create_all)
     yield async_sessionmaker(bind=engine, expire_on_commit=False)
     await engine.dispose()
+
+
+_buf = io.BytesIO()
+Image.new("RGB", (8, 8)).save(_buf, "PNG")
+PNG = _buf.getvalue()
 
 
 async def add(db, n, **kw):
@@ -290,7 +296,7 @@ def test_jobs_endpoint_returns_202_and_job_status(factory, tmp_path, monkeypatch
     app.dependency_overrides[get_db] = override
     client = TestClient(app)
 
-    r = client.post("/jobs/", files={"file": ("a.png", io.BytesIO(b"pngdata"), "image/png")})
+    r = client.post("/jobs/", files={"file": ("a.png", io.BytesIO(PNG), "image/png")})
     assert r.status_code == 202
     body = r.json()
     assert body["status"] == "queued" and queued == [body["job_id"]]

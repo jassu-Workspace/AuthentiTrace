@@ -1,6 +1,15 @@
-"""Score-distribution drift (Population Stability Index) and a simple histogram. Stdlib only."""
+"""Score-distribution drift (Population Stability Index) and a simple histogram.
+
+CLI for cron or CI (exit code 1 on alert):  python -m app.services.drift_check
+"""
 import math
-from typing import List, Optional, Sequence
+from datetime import timedelta
+from typing import List, Optional, Sequence, Tuple
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.ledger import VerificationRecord, utcnow
 
 PSI_WATCH = 0.10  # common rule of thumb: above 0.10 look at it, above 0.25 act
 PSI_ALERT = 0.25
@@ -30,3 +39,18 @@ def drift_status(value: Optional[float]) -> str:
     if value is None:
         return "insufficient_data"
     return "alert" if value >= PSI_ALERT else "watch" if value >= PSI_WATCH else "stable"
+
+
+async def score_windows(db: AsyncSession, window_days: int = 7) -> Tuple[List[float], List[float]]:
+    """(baseline, recent) verification scores: the window before the last window_days days, and that window."""
+    now = utcnow()
+    recent_from = now - timedelta(days=window_days)
+    rows = (await db.execute(
+        select(VerificationRecord.composite_score, VerificationRecord.created_at).where(
+            VerificationRecord.risk_category != "REVIEWED",
+            VerificationRecord.created_at >= now - timedelta(days=2 * window_days),
+        )
+    )).all()
+    recent = [s for s, at in rows if at >= recent_from and s is not None]
+    baseline = [s for s, at in rows if at < recent_from and s is not None]
+    return baseline, recent

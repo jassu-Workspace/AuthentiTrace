@@ -3,6 +3,7 @@ import logging
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.database import get_db
+from app.security import rate_limit_uploads
 from app.services.media_service import save_upload_and_hash, remove_file_quietly
 from app.services.verification_service import process_verification
 from app.schemas.verification import ReportResponse
@@ -13,7 +14,8 @@ router = APIRouter()
 @router.post("/", response_model=ReportResponse, summary="Upload Media and run Verification")
 async def upload_and_verify(
     file: UploadFile = File(...),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    _caller: str = Depends(rate_limit_uploads),
 ):
     # Step 1: Handle strict storage logic and input validation (removes its own partial file on error)
     media_id, file_path, file_hash = await save_upload_and_hash(file)

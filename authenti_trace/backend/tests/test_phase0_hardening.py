@@ -2,6 +2,7 @@ import io
 import os
 
 import pytest
+from PIL import Image
 import pytest_asyncio
 from fastapi import HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -15,6 +16,12 @@ from app.services.scoring_engine import calculate_trust_score
 from app.signals.base import ISignalPlugin
 from app.signals.integrity import IntegritySignal
 from app.signals.registry import registries
+
+
+def png_bytes(size=(8, 8)) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", size, (10, 20, 30)).save(buf, "PNG")
+    return buf.getvalue()
 
 
 def make_upload(data: bytes, content_type: str, filename: str = "x.png") -> UploadFile:
@@ -63,7 +70,7 @@ async def test_unsupported_type_returns_415(storage):
 async def test_oversize_returns_413_and_removes_partial_file(storage, monkeypatch):
     monkeypatch.setattr(media_service, "MAX_FILE_SIZE_BYTES", 10)
     with pytest.raises(HTTPException) as exc:
-        await media_service.save_upload_and_hash(make_upload(b"x" * 100, "image/png"))
+        await media_service.save_upload_and_hash(make_upload(png_bytes() + b"x" * 100, "image/png"))
     assert exc.value.status_code == 413
     assert list(storage.iterdir()) == []
 
@@ -71,7 +78,7 @@ async def test_oversize_returns_413_and_removes_partial_file(storage, monkeypatc
 @pytest.mark.asyncio
 async def test_extension_comes_from_mime_not_filename(storage):
     _, path, _ = await media_service.save_upload_and_hash(
-        make_upload(b"data", "image/png", filename="evil.html")
+        make_upload(png_bytes(), "image/png", filename="evil.html")
     )
     assert path.endswith(".png")
     assert os.path.dirname(path) == str(storage)

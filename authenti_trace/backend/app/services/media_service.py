@@ -7,6 +7,7 @@ from pathlib import Path
 
 import aiofiles
 from fastapi import UploadFile, HTTPException
+from PIL import Image
 
 from app.database.database import BACKEND_DIR
 
@@ -26,6 +27,34 @@ MIME_TO_EXTENSION = {
     "video/mp4": "mp4",
     "audio/mpeg": "mp3",
 }
+
+
+MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", str(50_000_000)))  # guards against decompression bombs
+
+
+def matches_declared_type(content_type: str, head: bytes) -> bool:
+    """True when the first bytes look like the declared type. Client headers prove nothing; the bytes do."""
+    if content_type == "image/jpeg":
+        return head.startswith(b"\xff\xd8\xff")
+    if content_type == "image/png":
+        return head.startswith(b"\x89PNG\r\n\x1a\n")
+    if content_type == "image/webp":
+        return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+    if content_type == "video/mp4":
+        return head[4:8] == b"ftyp"
+    if content_type == "audio/mpeg":
+        return head.startswith(b"ID3") or (len(head) > 1 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0)
+    return False
+
+
+def _check_image_size(path: str) -> None:
+    try:
+        with Image.open(path) as img:
+            width, height = img.size
+    except Exception:
+        raise HTTPException(status_code=415, detail="The file could not be read as an image.")
+    if width * height > MAX_IMAGE_PIXELS:
+        raise HTTPException(status_code=422, detail="The image dimensions are too large.")
 
 
 async def save_upload_and_hash(file: UploadFile) -> tuple[str, str, str]:
@@ -55,6 +84,9 @@ async def save_upload_and_hash(file: UploadFile) -> tuple[str, str, str]:
                 if not chunk:
                     break
 
+                if total_size == 0 and not matches_declared_type(file.content_type or "", chunk[:16]):
+                    raise HTTPException(status_code=415, detail="The file content does not match its declared type.")
+
                 total_size += len(chunk)
                 if total_size > MAX_FILE_SIZE_BYTES:
                     raise HTTPException(
@@ -64,6 +96,8 @@ async def save_upload_and_hash(file: UploadFile) -> tuple[str, str, str]:
 
                 sha256_hash.update(chunk)
                 await out_file.write(chunk)
+        if (file.content_type or "").startswith("image/"):
+            _check_image_size(file_path)
     except BaseException:
         remove_file_quietly(file_path)
         raise

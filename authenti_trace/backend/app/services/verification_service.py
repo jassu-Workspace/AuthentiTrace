@@ -12,9 +12,11 @@ Acts as the central architectural bridge across the AuthentiTrace subsystems:
 import asyncio
 import logging
 import os
+import time
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Dict, Any, Tuple
 
+from app import metrics
 from app.schemas.verification import SignalResult, ScoringResult, ReportResponse
 from app.services.calibration import load_calibration, load_fusion_weights
 from app.services.scoring_engine import calculate_trust_score
@@ -79,7 +81,11 @@ async def _run_plugin(plugin: ISignalPlugin, file_path: str, file_hash: str) -> 
     def call() -> SignalResult:
         return asyncio.run(plugin.analyze(media_path=file_path, file_hash=file_hash))
 
-    return await asyncio.wait_for(asyncio.to_thread(call), timeout=SIGNAL_TIMEOUT_SECONDS)
+    started = time.perf_counter()
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(call), timeout=SIGNAL_TIMEOUT_SECONDS)
+    finally:
+        metrics.observe("authentitrace_signal", time.perf_counter() - started, signal=plugin.name)
 
 
 async def analyze_media(file_path: str, file_hash: str) -> Tuple[List[SignalResult], ScoringResult]:
@@ -105,7 +111,9 @@ async def analyze_media(file_path: str, file_hash: str) -> Tuple[List[SignalResu
         else:
             signal_results.append(result)
 
-    return signal_results, calculate_trust_score(signal_results, SIGNAL_WEIGHTS, CALIBRATION)
+    scoring = calculate_trust_score(signal_results, SIGNAL_WEIGHTS, CALIBRATION)
+    metrics.inc("authentitrace_verdicts_total", action=scoring.enforcement_action)
+    return signal_results, scoring
 
 
 async def process_verification(db: AsyncSession, media_id: str, file_path: str, file_hash: str) -> ReportResponse:

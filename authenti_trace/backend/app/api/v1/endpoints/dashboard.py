@@ -1,6 +1,5 @@
 import json
 import os
-from datetime import timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,8 +8,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.database import BACKEND_DIR, get_db
-from app.models.ledger import VerificationRecord, utcnow
-from app.services.drift import drift_status, histogram, psi
+from app.models.ledger import VerificationRecord
+from app.services.drift import drift_status, histogram, psi, score_windows
 from app.services.ledger_service import REVIEW_CATEGORY, REVIEWABLE_ACTIONS, audit_chain, reviewed_ids
 
 router = APIRouter()
@@ -50,12 +49,7 @@ async def audit_ledger(db: AsyncSession = Depends(get_db)):
 @router.get("/quality", summary="Review backlog, score distribution, drift and the latest labeled accuracy")
 async def get_quality(db: AsyncSession = Depends(get_db)):
     try:
-        now = utcnow()
-        recent_from, base_from = now - timedelta(days=DRIFT_WINDOW_DAYS), now - timedelta(days=2 * DRIFT_WINDOW_DAYS)
-        rows = (await db.execute(
-            select(VerificationRecord.composite_score, VerificationRecord.created_at)
-            .where(VerificationRecord.risk_category != REVIEW_CATEGORY, VerificationRecord.created_at >= base_from)
-        )).all()
+        baseline, recent = await score_windows(db, DRIFT_WINDOW_DAYS)
         done = await reviewed_ids(db)
         waiting = (await db.execute(
             select(VerificationRecord.id).where(VerificationRecord.enforcement_action.in_(REVIEWABLE_ACTIONS))
@@ -64,8 +58,6 @@ async def get_quality(db: AsyncSession = Depends(get_db)):
     except SQLAlchemyError:
         raise HTTPException(status_code=503, detail="Database temporarily unavailable")
 
-    recent = [r.composite_score for r in rows if r.created_at >= recent_from and r.composite_score is not None]
-    baseline = [r.composite_score for r in rows if r.created_at < recent_from and r.composite_score is not None]
     drift = psi(baseline, recent)
 
     latest_eval = None
