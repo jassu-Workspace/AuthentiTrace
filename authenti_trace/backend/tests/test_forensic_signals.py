@@ -1,4 +1,3 @@
-import os
 import io
 import hashlib
 import pytest
@@ -9,7 +8,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, Asyn
 
 from app.database.database import Base
 from app.signals.heuristic_signals import ContentSignal, RealitySignal, BehavioralSignal, NetworkSignal
-from app.signals.integrity import IntegritySignal, KNOWN_MALICIOUS_HASHES
+from app.signals.integrity import IntegritySignal
 from app.services.verification_service import process_verification
 
 @pytest.fixture

@@ -18,6 +18,9 @@ class ReportResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
+    seq: int
+    hash_version: int
+    versions: Optional[Dict[str, Any]] = None
     media_reference_id: str
     file_hash: str
     composite_score: Optional[float]
@@ -27,3 +30,13 @@ class ReportResponse(BaseModel):
     previous_hash: str
     current_hash: str
     created_at: datetime.datetime
+
+
+class JobResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+    job_id: str = Field(validation_alias="id")
+    status: str
+    attempts: int
+    report_id: Optional[str] = None
+    error: Optional[str] = None

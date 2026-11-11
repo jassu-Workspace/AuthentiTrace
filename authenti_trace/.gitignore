@@ -8,7 +8,7 @@ backend/storage/
 __pycache__/
 *.pyc
 .pytest_cache/
-.pytest_tmp/
+.pytest_tmp*/
 .venv/
 venv/
 
@@ -22,3 +22,6 @@ outputs/
 .env
 .env.*
 !.env.example
+
+# Ledger anchor (runtime file; delete it together with the database)
+ledger_anchor.jsonl

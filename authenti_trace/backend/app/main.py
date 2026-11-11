@@ -4,8 +4,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 
-from app.database.database import engine, Base
-from app.api.v1.endpoints import upload, dashboard, reports
+from app.database.database import engine
+from app.database.migrate import upgrade_to_head
+from app.api.v1.endpoints import upload, dashboard, reports, jobs
+from app.services.job_runner import recover_jobs
+from app.services.media_service import purge_expired_media
 
 DEFAULT_CORS_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
@@ -21,11 +24,10 @@ def get_allowed_origins() -> list[str]:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Create DB tables on startup
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    await upgrade_to_head()  # schema is owned by Alembic migrations
+    purge_expired_media()
+    await recover_jobs()
     yield
-    # Cleanup logic on shutdowb
     await engine.dispose()
 
 app = FastAPI(
@@ -46,6 +48,7 @@ app.add_middleware(
 
 # Include Routers
 app.include_router(upload.router, prefix="/api/v1/upload", tags=["Upload & Verify"])
+app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["Background Jobs"])
 app.include_router(reports.router, prefix="/api/v1/reports", tags=["Explainability Reports"])
 app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["Monitoring Dashboard"])
 

@@ -1,5 +1,7 @@
 import hashlib
+import logging
 import os
+import time
 import uuid
 from pathlib import Path
 
@@ -11,6 +13,8 @@ from app.database.database import BACKEND_DIR
 STORAGE_DIR = os.getenv("STORAGE_DIR", str(BACKEND_DIR / "storage"))
 os.makedirs(STORAGE_DIR, exist_ok=True)
 
+# Off by default because deleting is irreversible. Set to 30 (or your policy) in production.
+MEDIA_RETENTION_DAYS = float(os.getenv("MEDIA_RETENTION_DAYS", "0"))
 MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
 
 # Stored extension comes from the declared type, never from the client filename.
@@ -70,3 +74,21 @@ async def save_upload_and_hash(file: UploadFile) -> tuple[str, str, str]:
 def remove_file_quietly(path: str) -> None:
     """Delete a stored file; ignore a missing file."""
     Path(path).unlink(missing_ok=True)
+
+
+def purge_expired_media(retention_days: float = MEDIA_RETENTION_DAYS) -> int:
+    """Delete stored files older than the retention period. The ledger keeps the hash and the report.
+
+    shortcut: local disk only. An object-storage adapter (S3) with a lifecycle rule replaces this when needed.
+    """
+    if retention_days <= 0:
+        return 0
+    cutoff = time.time() - retention_days * 86400
+    removed = 0
+    for entry in os.scandir(STORAGE_DIR):
+        if entry.is_file() and entry.stat().st_mtime < cutoff:
+            remove_file_quietly(entry.path)
+            removed += 1
+    if removed:
+        logging.getLogger(__name__).info("Purged %s expired media files", removed)
+    return removed

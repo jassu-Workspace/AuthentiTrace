@@ -9,7 +9,7 @@ Current phase: Phase 0 done on branch `phase-0-stabilize` (not pushed). Waiting 
 | 0 Stabilize | done | phase-0-stabilize | 24 backend tests pass; ruff F clean; `npm run lint` 0 errors (1 `<img>` warning); `npm run build` ok; upload smoke test ok |
 | 1 Problem | drafted, awaiting approval | phase-1-spec | `docs/spec/problem-spec.md`. Niche is a provisional default. 1.1, 1.4, 1.5 still open |
 | 2 Evaluation | tooling done, baseline blocked | phase-2-eval | `backend/eval/` (metrics, make_splits, run_eval) + 11 tests. Baseline needs user data: see `docs/plan/baseline.md` |
-| 3 Architecture | not started | — | — |
+| 3 Architecture | mostly done (see deviations) | phase-3-architecture | 54 tests pass. 50 simultaneous uploads: all 202, all done (p95 5.4 s), `/metrics` stayed up, audit intact. Open: Celery/Redis, Postgres, S3 adapter |
 | 4 Detection | not started | — | needs user: data, GPU |
 | 5 Product | not started | — | — |
 | 6 Operations | not started | — | — |
@@ -19,7 +19,7 @@ Current phase: Phase 0 done on branch `phase-0-stabilize` (not pushed). Waiting 
 | Area | Start | Now | Target |
 |---|---|---|---|
 | Problem | 82 | 82 | 95+ |
-| Architecture | 60 | 60 | 90+ |
+| Architecture | 60 | ~80 (self-estimate) | 90+ |
 | Solution | 35 | 35 | 85+ |
 
 ## Open questions for the user
@@ -37,3 +37,8 @@ Current phase: Phase 0 done on branch `phase-0-stabilize` (not pushed). Waiting 
 - Not run: `securitymaxxing:diff`, a fresh-clone install test, Python 3.12 run (local Python is 3.14).
 - Phase 1: spec drafted with a provisional niche (claim/listing photos). No numbers invented. Competitor research not done.
 - Phase 2: harness built (`backend/eval/`). `analyze_media()` split from the ledger path; signals run in threads with a timeout. No baseline: no labeled data.
+- Phase 3 done on SQLite with an in-process job runner. Deviations: no Celery/Redis (YAGNI at this load; `enqueue()` is the swap point), no Postgres (none available; Docker daemon was off), no S3 adapter. These keep Architecture below 90.
+- Phase 3 load test (local, SQLite): 50 simultaneous 640x480 JPEG uploads, 202 for all, p50 4.6 s and p95 5.4 s to done, dashboard probe p95 0.64 s, audit intact. Not a production capacity number.
+- Found by that test: job id read after commit (fixed, regression test added); recovered jobs with missing media wrote ledger rows (now fail with MEDIA_MISSING).
+- Anchor file is a shortcut: anyone who can edit both the DB and the file can rewrite both. Copy it to storage the DB admin cannot write.
+- Not run: `securitymaxxing:diff`/`audit`/`ship-check` (required at Phase 3 end by CLAUDE.md), Python 3.12, frontend build after Phase 3 (no frontend change).

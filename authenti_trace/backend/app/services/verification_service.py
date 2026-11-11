@@ -44,6 +44,10 @@ SIGNAL_WEIGHTS = {
     "IntegritySignal": 1.3
 }
 
+# Recorded in every ledger row. Bump when signals, weights, thresholds or models change,
+# so old rows can be told apart and re-scored (app/services/rescore.py).
+VERSIONS = {"pipeline": "3.0", "thresholds": "1", "model": "heuristic-1"}
+
 SIGNAL_TIMEOUT_SECONDS = float(os.getenv("SIGNAL_TIMEOUT_SECONDS", "60"))
 
 
@@ -108,7 +112,8 @@ async def process_verification(db: AsyncSession, media_id: str, file_path: str, 
         score=scoring_result.trust_score,
         risk=scoring_result.risk_category,
         action=scoring_result.enforcement_action,
-        telemetry=telemetry
+        telemetry=telemetry,
+        versions=VERSIONS,
     )
     
     # Return Explainability Report JSON Wrapper
