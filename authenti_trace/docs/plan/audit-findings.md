@@ -9,7 +9,7 @@ From the repo audit at the start of the plan.
 | 3 | Ledger lock works in one process only; ordering by `created_at` | Must | Phase 3 DONE (`seq`, unique head guards, retry) |
 | 4 | Deleted tail rows and `created_at` edits not detected | Must | Phase 3 DONE (hash v2 with created_at, anchor file, truncation test) |
 | 5 | Crashed signal scores 0 with confidence 1, caps score at 20 | Must | Phase 0 (0.10) |
-| 6 | Empty registries and always-clean signals inflate trust | Must | Phase 4 (4.1, 4.7) |
+| 6 | Empty registries and always-clean signals inflate trust | Must | Phase 4 code DONE (no evidence = zero weight; abstain path). Still needs your registry data and a trained model |
 | 7 | Exception text returned to clients and stored in the ledger | Must | Phase 0 (0.9) |
 | 8 | CPU-bound analysis blocks the event loop | Should | Phase 3 DONE (threads and timeout; background jobs) |
 | 9 | Extension and type from client; orphan files on failure | Should | Phase 0 (0.11) |

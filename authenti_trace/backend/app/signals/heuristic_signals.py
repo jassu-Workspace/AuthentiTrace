@@ -7,6 +7,8 @@ import scipy.ndimage as ndi
 import scipy.signal as signal
 from app.signals.base import ISignalPlugin
 from app.schemas.verification import SignalResult
+from app.signals.provenance import read_c2pa
+from app.signals.registry import registries, MAX_HAMMING_DISTANCE
 
 class ContentSignal(ISignalPlugin):
     """
@@ -89,9 +91,9 @@ class ContentSignal(ISignalPlugin):
         except Exception:
             return SignalResult(
                 plugin_name=self.name,
-                score=85.0,
-                confidence=0.5,
-                reasoning="Container format bypassed standard raster spectral inspection.",
+                score=50.0,
+                confidence=0.0,
+                reasoning="This file type cannot be analyzed as a raster image, so this check carries no evidence.",
                 metadata={}
             )
 
@@ -116,7 +118,9 @@ class RealitySignal(ISignalPlugin):
 
         with open(media_path, "rb") as f:
             header = f.read(65536)
-        has_c2pa = any(marker in header for marker in (b"c2pa", b"JP2C", b"caTI", b"JUMB"))
+        c2pa_info = read_c2pa(media_path)  # verified through the c2pa library, not by byte patterns
+        # Marker bytes alone are spoofable; they only mean "credentials may exist", never "verified".
+        marker_only = c2pa_info is None and any(m in header for m in (b"c2pa", b"JUMB", b"caTI"))
 
         make, model, software = None, None, None
         bayer_ratio = 1.0
@@ -151,14 +155,26 @@ class RealitySignal(ISignalPlugin):
             score = 10.0
             confidence = 0.99
             reason = f"Confirmed generative AI software footprint in container metadata ({detected_ai})."
-        elif has_c2pa:
-            score = 98.0
+        elif c2pa_info and c2pa_info["ai_generated"]:
+            score = 5.0
+            confidence = 0.99
+            reason = "Signed Content Credentials declare this media as AI-generated."
+        elif c2pa_info and not c2pa_info["verified"]:
+            score = 15.0
+            confidence = 0.90
+            reason = "Content Credentials are present but fail validation: the file was altered after signing."
+        elif c2pa_info:
+            score = 99.0 if c2pa_info["trusted"] else 97.0
             confidence = 0.95
-            reason = "Cryptographic C2PA provenance manifest verified. Origin and authenticity confirmed."
+            reason = "Signed Content Credentials (C2PA) verified. Origin and edit history are cryptographically bound to this file."
+        elif marker_only:
+            score = 60.0
+            confidence = 0.30
+            reason = "Content Credentials markers found but the manifest could not be verified."
         elif make and model:
             score = 92.0
-            confidence = 0.90
-            reason = f"Physical camera hardware capture metadata verified ({make} {model})."
+            confidence = 0.60  # EXIF is easy to forge: weak evidence on its own
+            reason = f"Camera metadata present ({make} {model}); metadata alone is not proof."
         else:
             # Crucial Calibration: Standard web/social media images (WhatsApp, Twitter) strip metadata for privacy.
             # This is normal internet transport, NOT evidence of forgery.
@@ -172,7 +188,9 @@ class RealitySignal(ISignalPlugin):
             confidence=confidence,
             reasoning=reason,
             metadata={
-                "c2pa_detected": has_c2pa,
+                "c2pa_detected": c2pa_info is not None or marker_only,
+                "c2pa_verified": bool(c2pa_info and c2pa_info["verified"]),
+                "c2pa_state": c2pa_info["state"] if c2pa_info else None,
                 "camera_make": make,
                 "camera_model": model,
                 "software_signature": software,
@@ -233,14 +251,14 @@ class BehavioralSignal(ISignalPlugin):
                         pnr = float(np.max(fft_mag[valid_mask]) / (np.mean(fft_mag[valid_mask]) + 1e-9))
                         pulse_detected = pnr > 2.2 and (45.0 <= detected_bpm <= 180.0)
 
-            score = 92.0 if pulse_detected else 85.0
+            score = 92.0 if pulse_detected else 50.0
             reason = (f"Live cardiovascular pulse rhythm verified via rPPG ({detected_bpm} BPM)."
-                      if pulse_detected else "Temporal video frame cadence verified. Motion dynamics consistent with natural recording.")
+                      if pulse_detected else "No pulse rhythm found. That is not evidence of manipulation or of authenticity.")
 
             return SignalResult(
                 plugin_name=self.name,
                 score=score,
-                confidence=0.85 if pulse_detected else 0.78,
+                confidence=0.85 if pulse_detected else 0.0,
                 reasoning=reason,
                 metadata={"frame_count": frames, "fps": round(fps, 2), "detected_bpm": detected_bpm, "pulse_detected": pulse_detected}
             )
@@ -276,9 +294,9 @@ class BehavioralSignal(ISignalPlugin):
         except Exception:
             return SignalResult(
                 plugin_name=self.name,
-                score=85.0,
-                confidence=0.5,
-                reasoning="Media structure consistent with standard raster encoding.",
+                score=50.0,
+                confidence=0.0,
+                reasoning="This file type cannot be analyzed as a raster image, so this check carries no evidence.",
                 metadata={}
             )
 
@@ -304,30 +322,34 @@ class NetworkSignal(ISignalPlugin):
                 dhash_int = sum([2 ** i for (i, v) in enumerate((px[:, 1:] > px[:, :-1]).flatten()) if v])
                 dhash_hex = f"{dhash_int:016x}"
 
-            known_synthetic_hashes = set()
-            hit = dhash_hex in known_synthetic_hashes
+            distance = registries.nearest_dhash_distance(dhash_hex)
+            hit = distance is not None and distance <= MAX_HAMMING_DISTANCE
 
             if hit:
                 score = 20.0
                 confidence = 0.95
-                reason = "Perceptual fingerprint matches known synthetic media registry entry."
+                reason = "Perceptual fingerprint matches a known synthetic media registry entry."
+            elif distance is None:
+                score = 50.0
+                confidence = 0.0
+                reason = "No synthetic-media registry is loaded, so this check carries no evidence."
             else:
-                score = 95.0
-                confidence = 0.88
-                reason = "Perceptual fingerprint generated; no matching entries in known synthetic disinformation registries."
+                score = 90.0
+                confidence = 0.5  # a miss only means "not already known"; uncalibrated
+                reason = "Perceptual fingerprint does not match any known synthetic media."
 
             return SignalResult(
                 plugin_name=self.name,
                 score=score,
                 confidence=confidence,
                 reasoning=reason,
-                metadata={"dhash_hex": dhash_hex, "registry_hit": hit}
+                metadata={"dhash_hex": dhash_hex, "registry_hit": hit, "registry_loaded": distance is not None, "nearest_distance": distance}
             )
         except Exception:
             return SignalResult(
                 plugin_name=self.name,
-                score=85.0,
-                confidence=0.5,
-                reasoning="Perceptual fingerprinting bypassed for non-raster format.",
+                score=50.0,
+                confidence=0.0,
+                reasoning="Perceptual fingerprinting needs a raster image, so this check carries no evidence.",
                 metadata={}
             )

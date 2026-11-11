@@ -13,6 +13,9 @@ class ScoringResult(BaseModel):
     trust_score: float
     risk_category: str
     enforcement_action: str
+    reason: str = ""  # why the system abstained or applied a cap; empty for a normal verdict
+    evidence: float = 0.0  # total confidence-weighted evidence behind the score
+    calibrated: bool = False  # True when the score is a measured probability, not a raw heuristic score
 
 class ReportResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)

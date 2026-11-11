@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, Asyn
 
 from app.database.database import Base
 from app.signals.heuristic_signals import ContentSignal, RealitySignal, BehavioralSignal, NetworkSignal
+from app.signals.registry import registries
 from app.signals.integrity import IntegritySignal
 from app.services.verification_service import process_verification
 
@@ -144,8 +145,9 @@ async def test_reality_signal_c2pa_marker(sample_c2pa_image):
     result = await signal.analyze(file_path, file_hash)
     
     assert result.plugin_name == "RealitySignal"
-    assert result.score == 98.0
-    assert result.metadata["c2pa_detected"] is True
+    # Marker bytes can be forged, so they must never count as verified provenance.
+    assert result.score == 60.0 and result.confidence == 0.30
+    assert result.metadata["c2pa_detected"] is True and result.metadata["c2pa_verified"] is False
 
 @pytest.mark.asyncio
 async def test_behavioral_signal_optical_coherence(sample_real_image):
@@ -180,16 +182,39 @@ async def test_network_signal_dhash(sample_real_image):
     assert "dhash_hex" in result.metadata
     assert len(result.metadata["dhash_hex"]) == 16  # 64-bit hex
     assert result.metadata["registry_hit"] is False
+    # Empty registry: no evidence, so zero weight (it must not push the score up)
+    assert result.metadata["registry_loaded"] is False and result.confidence == 0.0
+
+@pytest.mark.asyncio
+async def test_network_signal_matches_near_duplicates_in_registry(sample_real_image, monkeypatch):
+    file_path, file_hash = sample_real_image
+    first = await NetworkSignal().analyze(file_path, file_hash)
+    known = int(first.metadata["dhash_hex"], 16) ^ 0b101  # 2 bits away from the image's fingerprint
+    monkeypatch.setattr(registries, "synthetic_dhash", {f"{known:016x}"})
+
+    hit = await NetworkSignal().analyze(file_path, file_hash)
+    assert hit.metadata["registry_hit"] is True and hit.score == 20.0 and hit.metadata["nearest_distance"] == 2
+
+    monkeypatch.setattr(registries, "synthetic_dhash", {f"{known ^ ((1 << 40) - 1):016x}"})  # far away
+    miss = await NetworkSignal().analyze(file_path, file_hash)
+    assert miss.metadata["registry_hit"] is False and miss.confidence == 0.5
 
 @pytest.mark.asyncio
 async def test_integrity_signal_verification(sample_real_image):
     file_path, file_hash = sample_real_image
     signal = IntegritySignal()
     
-    # Hash not in the (empty) registry: clean. Re-hash check removed in Phase 0 (it could never fail).
-    result_valid = await signal.analyze(file_path, file_hash)
-    assert result_valid.score == 100.0
-    assert result_valid.confidence == 0.99
+    # Empty registry: nothing was checked, so the signal must carry no weight.
+    empty = await signal.analyze(file_path, file_hash)
+    assert empty.confidence == 0.0 and empty.metadata["registry_loaded"] is False
+
+    # Registry loaded and the hash is not in it: weak positive evidence only.
+    registries.malicious_sha256 = {"some-other-hash"}
+    try:
+        result_valid = await signal.analyze(file_path, file_hash)
+    finally:
+        registries.malicious_sha256 = set()
+    assert result_valid.score == 100.0 and result_valid.confidence == 0.6
 
 @pytest.mark.asyncio
 async def test_end_to_end_verification_pipeline_clean_photo(sample_real_image):

@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Dict, Any, Tuple
 
 from app.schemas.verification import SignalResult, ScoringResult, ReportResponse
+from app.services.calibration import load_calibration, load_fusion_weights
 from app.services.scoring_engine import calculate_trust_score
 from app.services.ledger_service import commit_verification
 
@@ -23,6 +24,7 @@ from app.services.ledger_service import commit_verification
 from app.signals.base import ISignalPlugin
 from app.signals.heuristic_signals import ContentSignal, RealitySignal, BehavioralSignal, NetworkSignal
 from app.signals.integrity import IntegritySignal
+from app.signals.onnx_detector import load_configured_detector
 
 logger = logging.getLogger(__name__)
 
@@ -35,8 +37,14 @@ PLUGINS: List[ISignalPlugin] = [
     IntegritySignal()
 ]
 
+# Optional trained detector (IMAGE_MODEL_PATH). Its version and file hash go into every ledger row.
+_detector = load_configured_detector()
+if _detector:
+    PLUGINS.append(_detector)
+
 # Static weights for demonstration (Can be fetched dynamically from DB in Prod)
 SIGNAL_WEIGHTS = {
+    "ModelSignal": 2.0,
     "ContentSignal": 1.5,
     "RealitySignal": 1.0,
     "BehavioralSignal": 1.2,
@@ -44,9 +52,20 @@ SIGNAL_WEIGHTS = {
     "IntegritySignal": 1.3
 }
 
-# Recorded in every ledger row. Bump when signals, weights, thresholds or models change,
-# so old rows can be told apart and re-scored (app/services/rescore.py).
-VERSIONS = {"pipeline": "3.0", "thresholds": "1", "model": "heuristic-1"}
+_fusion_weights, _fusion_version = load_fusion_weights()
+if _fusion_weights:
+    SIGNAL_WEIGHTS = {**SIGNAL_WEIGHTS, **_fusion_weights}  # learned on labeled data (eval/fit_fusion.py)
+CALIBRATION = load_calibration()  # eval/fit_calibration.py; None means scores stay uncalibrated
+
+# Recorded in every ledger row. Bump "pipeline" when signals, rules or thresholds change, so old rows can
+# be told apart and re-scored (app/services/rescore.py). Fusion and calibration versions come from their files.
+VERSIONS = {
+    "pipeline": "4.0",
+    "thresholds": "1",
+    "model": _detector.version if _detector else "heuristic-1",
+    "fusion": _fusion_version or "default",
+    "calibration": (CALIBRATION or {}).get("version", "none"),
+}
 
 SIGNAL_TIMEOUT_SECONDS = float(os.getenv("SIGNAL_TIMEOUT_SECONDS", "60"))
 
@@ -86,7 +105,7 @@ async def analyze_media(file_path: str, file_hash: str) -> Tuple[List[SignalResu
         else:
             signal_results.append(result)
 
-    return signal_results, calculate_trust_score(signal_results, SIGNAL_WEIGHTS)
+    return signal_results, calculate_trust_score(signal_results, SIGNAL_WEIGHTS, CALIBRATION)
 
 
 async def process_verification(db: AsyncSession, media_id: str, file_path: str, file_hash: str) -> ReportResponse:
@@ -102,6 +121,12 @@ async def process_verification(db: AsyncSession, media_id: str, file_path: str, 
     telemetry: Dict[str, Any] = {
         result.plugin_name: result.model_dump()
         for result in signal_results
+    }
+    # Keys that start with "_" are not signals. Hashed with the row, so the decision is tamper-evident too.
+    telemetry["_decision"] = {
+        "reason": scoring_result.reason,
+        "evidence": scoring_result.evidence,
+        "calibrated": scoring_result.calibrated,
     }
 
     # Commit to Tamper-Evident Ledger

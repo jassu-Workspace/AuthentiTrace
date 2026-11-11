@@ -13,7 +13,8 @@ from app.schemas.verification import SignalResult
 from app.services import media_service, verification_service
 from app.services.scoring_engine import calculate_trust_score
 from app.signals.base import ISignalPlugin
-from app.signals.integrity import IntegritySignal, KNOWN_MALICIOUS_HASHES
+from app.signals.integrity import IntegritySignal
+from app.signals.registry import registries
 
 
 def make_upload(data: bytes, content_type: str, filename: str = "x.png") -> UploadFile:
@@ -88,10 +89,9 @@ def test_default_paths_do_not_depend_on_working_directory(monkeypatch, tmp_path)
 
 @pytest.mark.asyncio
 async def test_integrity_blacklist_hit_scores_zero(monkeypatch):
-    monkeypatch.setattr("app.signals.integrity.KNOWN_MALICIOUS_HASHES", {"bad"})
+    monkeypatch.setattr(registries, "malicious_sha256", {"bad"})
     result = await IntegritySignal().analyze("ignored", "bad")
     assert result.score == 0.0 and result.metadata["blacklist_hit"] is True
-    assert "bad" not in KNOWN_MALICIOUS_HASHES  # module default stays empty
 
 
 # ---- pipeline: failed plugin ----
