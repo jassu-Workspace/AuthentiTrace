@@ -65,7 +65,16 @@ export default function DashboardPage() {
   if (loading && !metrics) {
     return (
       <main id="main-content" className="page page-dashboard">
-        <div className="spinner dashboard-loader"></div>
+        <div className="radar-hud-wrapper dashboard-loader">
+          <div className="radar-scanner-box">
+            <span className="radar-crosshair-h" />
+            <span className="radar-crosshair-v" />
+            <span className="radar-concentric-inner" />
+            <div className="radar-sweep-beam" />
+            <div className="radar-target-dot" />
+          </div>
+          <p className="hud-stream-caption">Auditing immutable ledger and system metrics...</p>
+        </div>
       </main>
     )
   }
@@ -78,12 +87,20 @@ export default function DashboardPage() {
 
   return (
     <main id="main-content" className="page page-dashboard">
-      <section className="dashboard-header-row">
+      <section className="dashboard-header-row animate-slide-down">
         <div>
-          <p className="eyebrow">System Monitoring</p>
+          <p className="eyebrow">Real-Time Ledger Intelligence</p>
           <h1 className="page-title">System Monitoring Dashboard</h1>
         </div>
-        <button className="btn btn-secondary" onClick={fetchData} type="button">Refresh</button>
+        <button
+          className="btn btn-secondary"
+          onClick={fetchData}
+          type="button"
+          disabled={loading}
+        >
+          {loading && <span className="spinner-sm" aria-hidden="true" />}
+          Refresh Realtime Data
+        </button>
       </section>
 
       {error && (
@@ -92,9 +109,9 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <section className="dashboard-stats-grid">
+      <section className="dashboard-stats-grid animate-scale-in">
         <article className="card-soft stat-card">
-          <h3>Total API Extractions</h3>
+          <h3>Total Real-Time Verifications</h3>
           <div className="stat-value">
             {total}
           </div>
@@ -116,17 +133,17 @@ export default function DashboardPage() {
             )}
           </div>
           <p className="ledger-chain-text">
-            {audit?.chain_length} cryptographic blocks tracked.
+            {audit?.chain_length ?? 0} cryptographic blocks tracked.
           </p>
           {audit?.errors && audit.errors.length > 0 && (
-             <div className="ledger-error-box">
-                {audit.errors[0]}
-             </div>
+            <div className="ledger-error-box">
+              {audit.errors[0]}
+            </div>
           )}
         </article>
       </section>
 
-      <section className="card-soft distribution-card">
+      <section className="card-soft distribution-card animate-scale-in">
         <h2>Enforcement Risk Distribution</h2>
         <div className="risk-stack">
           <div>
@@ -134,7 +151,12 @@ export default function DashboardPage() {
               <span className="badge-low status-badge">LOW RISK</span>
               <span>{lowCount} Queries</span>
             </div>
-            <progress className="risk-track-progress risk-progress-low" value={lowCount} max={progressMax} aria-label="Low risk distribution" />
+            <progress
+              className="risk-track-progress risk-progress-low"
+              value={lowCount}
+              max={progressMax}
+              aria-label="Low risk distribution"
+            />
           </div>
 
           <div>
@@ -142,7 +164,12 @@ export default function DashboardPage() {
               <span className="badge-medium status-badge">MEDIUM RISK</span>
               <span>{mediumCount} Queries</span>
             </div>
-            <progress className="risk-track-progress risk-progress-medium" value={mediumCount} max={progressMax} aria-label="Medium risk distribution" />
+            <progress
+              className="risk-track-progress risk-progress-medium"
+              value={mediumCount}
+              max={progressMax}
+              aria-label="Medium risk distribution"
+            />
           </div>
 
           <div>
@@ -150,7 +177,12 @@ export default function DashboardPage() {
               <span className="badge-high status-badge">HIGH RISK</span>
               <span>{highCount} Queries</span>
             </div>
-            <progress className="risk-track-progress risk-progress-high" value={highCount} max={progressMax} aria-label="High risk distribution" />
+            <progress
+              className="risk-track-progress risk-progress-high"
+              value={highCount}
+              max={progressMax}
+              aria-label="High risk distribution"
+            />
           </div>
         </div>
       </section>
