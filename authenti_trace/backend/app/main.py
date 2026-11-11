@@ -6,7 +6,7 @@ import uvicorn
 
 from app.database.database import engine
 from app.database.migrate import upgrade_to_head
-from app.api.v1.endpoints import upload, dashboard, reports, jobs
+from app.api.v1.endpoints import upload, dashboard, reports, jobs, reviews
 from app.services.job_runner import recover_jobs
 from app.services.media_service import purge_expired_media
 
@@ -49,6 +49,7 @@ app.add_middleware(
 # Include Routers
 app.include_router(upload.router, prefix="/api/v1/upload", tags=["Upload & Verify"])
 app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["Background Jobs"])
+app.include_router(reviews.router, prefix="/api/v1/reviews", tags=["Human Review"])
 app.include_router(reports.router, prefix="/api/v1/reports", tags=["Explainability Reports"])
 app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["Monitoring Dashboard"])
 

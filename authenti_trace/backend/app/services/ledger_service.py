@@ -204,3 +204,74 @@ async def audit_chain(db: AsyncSession) -> Dict[str, Any]:
         "errors_total": len(errors),
         "anchor_head_seq": max(anchors) if anchors else None,
     }
+
+
+async def prove(db: AsyncSession, record: VerificationRecord) -> Dict[str, Any]:
+    """Evidence that one row is part of an unbroken chain, for the verify page."""
+    previous = None
+    if record.seq > 1:
+        previous = (await db.execute(
+            select(VerificationRecord).where(VerificationRecord.seq == record.seq - 1)
+            .execution_options(populate_existing=True)
+        )).scalars().first()
+    head_seq = (await _get_head(db))[0]
+    anchors = load_anchors()
+
+    hash_valid = record.hash_version in (1, CURRENT_HASH_VERSION) and (
+        calculate_ledger_hash(record.previous_hash, payload_for(record)) == record.current_hash
+    )
+    if record.seq == 1:
+        links_to_previous = record.previous_hash == GENESIS_HASH
+    else:
+        links_to_previous = previous is not None and previous.current_hash == record.previous_hash
+
+    if not anchors:
+        anchored = "no_anchor_file"
+    else:
+        anchored = "yes" if anchors.get(record.seq) == record.current_hash else (
+            "mismatch" if record.seq in anchors else "not_anchored")
+
+    return {
+        "id": record.id,
+        "seq": record.seq,
+        "hash_version": record.hash_version,
+        "current_hash": record.current_hash,
+        "previous_hash": record.previous_hash,
+        "hash_valid": hash_valid,
+        "links_to_previous": links_to_previous,
+        "anchored": anchored,
+        "chain_head_seq": head_seq,
+        "verified": hash_valid and links_to_previous and anchored in ("yes", "no_anchor_file", "not_anchored"),
+    }
+
+
+# ---- human review: a decision is a new ledger row, never an edit ----
+
+REVIEWABLE_ACTIONS = ("MANUAL_REVIEW", "FLAG")
+REVIEW_CATEGORY = "REVIEWED"
+
+
+def review_target(record: Any) -> Optional[str]:
+    """Id of the row a review row decides on, or None when the row is not a review."""
+    if record.risk_category != REVIEW_CATEGORY:
+        return None
+    return ((record.signal_telemetry or {}).get("_review") or {}).get("of")
+
+
+async def reviewed_ids(db: AsyncSession) -> set:
+    rows = (await db.execute(
+        select(VerificationRecord.signal_telemetry).where(VerificationRecord.risk_category == REVIEW_CATEGORY)
+    )).scalars().all()
+    return {((t or {}).get("_review") or {}).get("of") for t in rows}
+
+
+async def commit_review(
+    db: AsyncSession, original: VerificationRecord, decision: str, note: str, reviewer: str
+) -> VerificationRecord:
+    action = "HUMAN_APPROVE" if decision == "approve" else "HUMAN_REJECT"
+    return await commit_verification(
+        db, original.media_reference_id, original.file_hash, original.composite_score or 0.0,
+        REVIEW_CATEGORY, action,
+        {"_review": {"of": original.id, "decision": decision, "note": note, "reviewer": reviewer}},
+        versions={"pipeline": "review"},
+    )

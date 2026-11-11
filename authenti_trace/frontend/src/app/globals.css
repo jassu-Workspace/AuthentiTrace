@@ -1354,3 +1354,227 @@ code {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- Phase 5 additions ---- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.badge-review {
+  color: #3d4f8f;
+  border-color: rgba(61, 79, 143, 0.45);
+  background: rgba(61, 79, 143, 0.14);
+}
+
+.risk-progress-unknown::-moz-progress-bar,
+.risk-progress-unknown::-webkit-progress-value {
+  background: linear-gradient(120deg, #3d4f8f, #6f82c4);
+}
+
+.stat-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  color: var(--color-ink-soft);
+  font-weight: 600;
+}
+
+.report-card-title {
+  margin: 0 0 0.6rem;
+  font-size: 1.05rem;
+}
+
+.report-verdict-detail,
+.report-note,
+.review-meta,
+.telemetry-what {
+  color: var(--color-ink-soft);
+  font-size: 0.92rem;
+}
+
+.report-reason {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1.1rem;
+}
+
+.report-actions-row,
+.review-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+
+.evidence-none {
+  color: var(--color-ink-soft);
+  font-style: italic;
+}
+
+.telemetry-facts {
+  margin: 0.4rem 0;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+}
+
+.confidence-meter {
+  width: 120px;
+  height: 0.7rem;
+  margin-left: 0.6rem;
+  vertical-align: middle;
+}
+
+.review-list,
+.proof-list,
+.match-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.review-item-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.review-reason {
+  margin: 0.5rem 0;
+}
+
+.review-form,
+.verify-form {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.review-form label,
+.verify-form label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.review-form input,
+.review-form textarea,
+.verify-form input {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-solid);
+  color: var(--color-ink);
+}
+
+.review-form input:focus-visible,
+.review-form textarea:focus-visible,
+.verify-form input:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.verify-form {
+  margin-bottom: 1rem;
+}
+
+.proof-step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.8rem;
+  align-items: start;
+}
+
+.proof-step p {
+  margin: 0.15rem 0 0;
+  color: var(--color-ink-soft);
+}
+
+.proof-mark {
+  font-weight: 700;
+  width: 1.8rem;
+  height: 1.8rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+}
+
+.proof-ok .proof-mark {
+  background: var(--color-success);
+}
+
+.proof-bad .proof-mark {
+  background: var(--color-danger);
+}
+
+.hist {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  height: 140px;
+  margin: 0.8rem 0;
+}
+
+.hist-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  align-items: stretch;
+}
+
+.hist-bar {
+  background: var(--color-brand);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+}
+
+.hist-label {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--color-ink-soft);
+}
+
+.drift-note {
+  margin: 0;
+}
+
+.drift-alert {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.drift-watch {
+  color: var(--color-warning);
+}
+
+.eval-table {
+  border-collapse: collapse;
+  width: 100%;
+  max-width: 480px;
+}
+
+.eval-table th,
+.eval-table td {
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.page-review,
+.page-verify {
+  display: grid;
+  gap: 1.2rem;
+  align-content: start;
+}

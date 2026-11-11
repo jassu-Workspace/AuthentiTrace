@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, ConfigDict
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Literal, Optional
 import datetime
 
 class SignalResult(BaseModel):
@@ -43,3 +43,20 @@ class JobResponse(BaseModel):
     attempts: int
     report_id: Optional[str] = None
     error: Optional[str] = None
+
+
+class ReviewRequest(BaseModel):
+    decision: Literal["approve", "reject"]
+    note: str = Field(default="", max_length=500)
+    reviewer: str = Field(default="anonymous", max_length=80)  # replaced by the API key identity when auth is on
+
+
+class PendingReview(BaseModel):
+    id: str
+    seq: int
+    media_reference_id: str
+    composite_score: Optional[float]
+    risk_category: Optional[str]
+    enforcement_action: Optional[str]
+    reason: str = ""
+    created_at: datetime.datetime

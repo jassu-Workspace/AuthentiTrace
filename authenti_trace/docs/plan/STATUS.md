@@ -11,7 +11,7 @@ Current phase: Phase 0 done on branch `phase-0-stabilize` (not pushed). Waiting 
 | 2 Evaluation | tooling done, baseline blocked | phase-2-eval | `backend/eval/` (metrics, make_splits, run_eval) + 11 tests. Baseline needs user data: see `docs/plan/baseline.md` |
 | 3 Architecture | mostly done (see deviations) | phase-3-architecture | 54 tests pass. 50 simultaneous uploads: all 202, all done (p95 5.4 s), `/metrics` stayed up, audit intact. Open: Celery/Redis, Postgres, S3 adapter |
 | 4 Detection | code done, model and numbers need you | phase-4-detection | abstain path, real C2PA, ONNX plug-in, fusion/calibration/attack tools, 92 tests. Real model, baseline and tuned thresholds need your data and GPU |
-| 5 Product | not started | — | — |
+| 5 Product | done (no formal accessibility audit) | phase-5-product | job-status upload, plain-language report, UNSURE state, review queue, verify page, quality dashboard; 103 backend tests; lint, tsc and build clean; walked through in a browser |
 | 6 Operations | not started | — | — |
 
 ## Scores
@@ -44,3 +44,4 @@ Current phase: Phase 0 done on branch `phase-0-stabilize` (not pushed). Waiting 
 - Not run: `securitymaxxing:diff`/`audit`/`ship-check` (required at Phase 3 end by CLAUDE.md), Python 3.12, frontend build after Phase 3 (no frontend change).
 - Phase 3 completed: Celery path (tested with a real Redis 3.0.504 and two worker processes: 50 jobs, audit intact), atomic job claiming, stale-job recovery, S3/local object stores (moto-tested), Postgres URL supported (untested, no Postgres here). 62 tests.
 - Phase 4: forged C2PA byte markers no longer score 98 (found while wiring the real library). Empty registries and unreadable files now carry zero weight. New abstain rules use uncalibrated limits (`SCORING_MIN_EVIDENCE`, `SCORING_MAX_DISAGREEMENT`). Stripped-metadata fakes can still be approved: only a trained detector fixes that.
+- Phase 5: new endpoints `/reviews`, `/reports/{id}/proof`, `/reports/by-hash/{hash}`, `/dashboard/quality`. Review decisions are new ledger rows. Telemetry keys that start with `_` are not signals.

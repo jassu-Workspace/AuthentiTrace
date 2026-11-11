@@ -3,11 +3,15 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
+const LINKS = [
+  { href: '/upload', label: 'Verify Media' },
+  { href: '/review', label: 'Review' },
+  { href: '/verify', label: 'Verify a Record' },
+  { href: '/dashboard', label: 'Dashboard' },
+]
+
 export function SiteHeader() {
   const pathname = usePathname()
-
-  const isUpload = pathname === '/upload'
-  const isDashboard = pathname === '/dashboard'
 
   return (
     <header className="site-header">
@@ -18,18 +22,19 @@ export function SiteHeader() {
         </Link>
 
         <nav className="site-nav" aria-label="Primary">
-          <Link
-            href="/upload"
-            className={`site-nav-link ${isUpload ? 'site-nav-link-active' : ''}`}
-          >
-            Verify Media
-          </Link>
-          <Link
-            href="/dashboard"
-            className={`site-nav-link ${isDashboard ? 'site-nav-link-active' : ''}`}
-          >
-            Dashboard
-          </Link>
+          {LINKS.map(({ href, label }) => {
+            const active = pathname === href
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`site-nav-link ${active ? 'site-nav-link-active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+              >
+                {label}
+              </Link>
+            )
+          })}
         </nav>
       </div>
     </header>

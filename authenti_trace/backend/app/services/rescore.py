@@ -18,7 +18,7 @@ from sqlalchemy.future import select
 from app.database.database import SessionLocal
 from app.models.ledger import VerificationRecord
 from app.services import media_service
-from app.services.ledger_service import commit_verification
+from app.services.ledger_service import REVIEW_CATEGORY, commit_verification
 from app.services.verification_service import VERSIONS, analyze_media
 
 
@@ -40,7 +40,7 @@ async def rescore_outdated(db: AsyncSession, limit: int | None = None) -> dict:
         select(
             VerificationRecord.id, VerificationRecord.media_reference_id,
             VerificationRecord.file_hash, VerificationRecord.versions,
-        ).order_by(VerificationRecord.seq)
+        ).where(VerificationRecord.risk_category != REVIEW_CATEGORY).order_by(VerificationRecord.seq)
     )).all()
 
     up_to_date = {m for _, m, _, v in rows if (v or {}).get("pipeline") == VERSIONS["pipeline"]}

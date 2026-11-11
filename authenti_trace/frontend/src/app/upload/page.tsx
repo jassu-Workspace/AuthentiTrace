@@ -1,55 +1,57 @@
 'use client'
 
-import { useState, useRef, useEffect, DragEvent, ChangeEvent } from 'react'
+import { useState, useRef, useEffect, useCallback, DragEvent, ChangeEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { apiUrl } from '@/lib/api'
+import Image from 'next/image'
+import { apiRequest, errorMessage } from '@/lib/api'
+import { JOB_ERROR_COPY, JOB_STATUS_COPY } from '@/lib/explain'
+import type { Job } from '@/lib/types'
 
-function getErrorMessage(err: unknown): string {
-  if (err instanceof Error) {
-    return err.message
-  }
-  return 'An unexpected error occurred during analysis.'
-}
+const POLL_INTERVAL_MS = 1000
+const POLL_TIMEOUT_MS = 5 * 60 * 1000
 
 export default function UploadPage() {
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [status, setStatus] = useState<Job['status']>('queued')
   const [error, setError] = useState('')
   const [elapsedMs, setElapsedMs] = useState(0)
 
-  const timerRef = useRef<NodeJS.Timeout | null>(null)
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const cancelledRef = useRef(false)
   const router = useRouter()
 
-  // Clean up object URLs on unmount or file change
+  // Release the preview object URL and stop polling when the page goes away
   useEffect(() => {
     return () => {
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl)
-      }
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
     }
   }, [previewUrl])
+
+  useEffect(() => {
+    cancelledRef.current = false
+    return () => {
+      cancelledRef.current = true
+      if (timerRef.current) clearInterval(timerRef.current)
+    }
+  }, [])
 
   const selectFile = (selectedFile: File) => {
     if (previewUrl) {
       URL.revokeObjectURL(previewUrl)
       setPreviewUrl(null)
     }
-
     setFile(selectedFile)
     setError('')
-
     if (selectedFile.type.startsWith('image/')) {
-      const url = URL.createObjectURL(selectedFile)
-      setPreviewUrl(url)
+      setPreviewUrl(URL.createObjectURL(selectedFile))
     }
   }
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      selectFile(e.target.files[0])
-    }
+    if (e.target.files && e.target.files.length > 0) selectFile(e.target.files[0])
   }
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
@@ -68,10 +70,7 @@ export default function UploadPage() {
     e.preventDefault()
     e.stopPropagation()
     setIsDragging(false)
-
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      selectFile(e.dataTransfer.files[0])
-    }
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) selectFile(e.dataTransfer.files[0])
   }
 
   const handleClearFile = (e: React.MouseEvent) => {
@@ -84,6 +83,13 @@ export default function UploadPage() {
     setError('')
   }
 
+  const stopTimer = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current)
+      timerRef.current = null
+    }
+  }, [])
+
   const handleUpload = async () => {
     if (!file) {
       setError('Please select a media file to verify.')
@@ -92,62 +98,54 @@ export default function UploadPage() {
 
     setLoading(true)
     setError('')
+    setStatus('queued')
     setElapsedMs(0)
 
     const startTime = Date.now()
-    timerRef.current = setInterval(() => {
-      setElapsedMs(Date.now() - startTime)
-    }, 50)
-
-    const formData = new FormData()
-    formData.append('file', file)
+    timerRef.current = setInterval(() => setElapsedMs(Date.now() - startTime), 100)
 
     try {
-      const response = await fetch(apiUrl('/api/v1/upload/'), {
-        method: 'POST',
-        body: formData,
-      })
+      const formData = new FormData()
+      formData.append('file', file)
+      const created = await apiRequest<Job>('/api/v1/jobs/', { method: 'POST', body: formData })
 
-      if (!response.ok) {
-        let detail = `Verification failed. Server returned ${response.status}`
-        try {
-          const payload = await response.json()
-          if (payload?.detail) {
-            detail = payload.detail
-          }
-        } catch {}
-        throw new Error(detail)
+      // Poll the job until it finishes. The server answers at once, so the page stays responsive.
+      let job = created
+      while (job.status === 'queued' || job.status === 'running') {
+        if (cancelledRef.current) return
+        if (Date.now() - startTime > POLL_TIMEOUT_MS) {
+          throw new Error('The analysis is taking too long. Check the dashboard later.')
+        }
+        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS))
+        job = await apiRequest<Job>(`/api/v1/jobs/${created.job_id}`)
+        setStatus(job.status)
       }
 
-      const report = await response.json()
-      // Real-time direct navigation: zero caching, pure ground truth from backend
-      router.push(`/report/${report.id}`)
+      if (job.status === 'failed' || !job.report_id) {
+        throw new Error(JOB_ERROR_COPY[job.error ?? ''] ?? JOB_STATUS_COPY.failed)
+      }
+      setStatus('done')
+      router.push(`/report/${job.report_id}`)
     } catch (err: unknown) {
-      setError(getErrorMessage(err))
-      setLoading(false)
-    } finally {
-      if (timerRef.current) {
-        clearInterval(timerRef.current)
-        timerRef.current = null
+      if (!cancelledRef.current) {
+        setError(errorMessage(err))
+        setLoading(false)
       }
+    } finally {
+      stopTimer()
     }
   }
 
-  const formatElapsed = (ms: number): string => {
-    const totalSec = (ms / 1000).toFixed(2)
-    const [sec, centis] = totalSec.split('.')
-    const paddedSec = sec.padStart(2, '0')
-    return `00:${paddedSec}.${centis}s`
-  }
+  const formatElapsed = (ms: number): string => `${(ms / 1000).toFixed(1)}s`
 
   return (
     <main id="main-content" className="page page-upload">
       <section className="upload-intro">
-        <p className="eyebrow">Real-Time Verification Intake</p>
+        <p className="eyebrow">Media verification</p>
         <h1 className="page-title">Run Verification</h1>
         <p className="upload-description">
-          Upload an image, audio, or video file to run against the 5-layer Multi-Signal Trust Engine.
-          Physical invariants, optical coherence, and cryptographic ledgers are verified in real time.
+          Upload an image, audio, or video file. Several independent checks score it, and the result is written to a
+          tamper-evident record. When the checks cannot decide, the report says so and asks for a person to review.
         </p>
       </section>
 
@@ -164,14 +162,15 @@ export default function UploadPage() {
               tabIndex={0}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
                   document.getElementById('file-upload')?.click()
                 }
               }}
-              aria-label="Upload drag and drop target"
+              aria-label="Choose a media file, or drop one here"
             >
               <div className="upload-guidance">
-                <h2>{isDragging ? 'Drop media file now' : 'Select or drop media file'}</h2>
-                <p>Supported formats: JPEG, PNG, WEBP, MP4, MP3. Maximum upload size: 50 MB.</p>
+                <h2>{isDragging ? 'Drop the file now' : 'Select or drop a media file'}</h2>
+                <p>Supported formats: JPEG, PNG, WEBP, MP4, MP3. Maximum size: 50 MB.</p>
               </div>
 
               <input
@@ -179,7 +178,7 @@ export default function UploadPage() {
                 id="file-upload"
                 className="sr-only-input"
                 onChange={handleFileChange}
-                accept="image/*,video/*,audio/*"
+                accept="image/jpeg,image/png,image/webp,video/mp4,audio/mpeg"
               />
 
               {!file && (
@@ -191,17 +190,20 @@ export default function UploadPage() {
                     document.getElementById('file-upload')?.click()
                   }}
                 >
-                  Choose Local File
+                  Choose local file
                 </button>
               )}
 
               {file && (
                 <div className="upload-preview-container" onClick={(e) => e.stopPropagation()}>
                   {previewUrl && (
-                    <img
+                    <Image
                       src={previewUrl}
-                      alt="Selected media preview"
+                      alt="Preview of the selected image"
                       className="upload-preview-image"
+                      width={320}
+                      height={240}
+                      unoptimized
                     />
                   )}
                   <div className="upload-preview-meta">
@@ -212,7 +214,7 @@ export default function UploadPage() {
                       type="button"
                       className="btn-remove-file"
                       onClick={handleClearFile}
-                      aria-label="Remove selected file"
+                      aria-label="Remove the selected file"
                     >
                       ✕ Clear
                     </button>
@@ -229,12 +231,12 @@ export default function UploadPage() {
               disabled={!file || loading}
               type="button"
             >
-              Scan Authenticity
+              Check authenticity
             </button>
           </>
         ) : (
-          <div className="radar-hud-wrapper" aria-live="polite">
-            <div className="radar-scanner-box">
+          <div className="radar-hud-wrapper" role="status" aria-live="polite">
+            <div className="radar-scanner-box" aria-hidden="true">
               <span className="radar-crosshair-h" />
               <span className="radar-crosshair-v" />
               <span className="radar-concentric-inner" />
@@ -244,12 +246,10 @@ export default function UploadPage() {
 
             <div className="radar-hud-telemetry">
               <div className="realtime-live-badge">
-                <span className="realtime-pulse-dot" /> Real-Time Forensic Stream
+                <span className="realtime-pulse-dot" aria-hidden="true" /> {status}
               </div>
               <div className="hud-elapsed-counter">{formatElapsed(elapsedMs)}</div>
-              <p className="hud-stream-caption">
-                Executing 2D FFT spectral lattice, silicon PRNU noise inspection, C2PA provenance extraction, and SHA-256 ledger chaining...
-              </p>
+              <p className="hud-stream-caption">{JOB_STATUS_COPY[status]}</p>
             </div>
           </div>
         )}

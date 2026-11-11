@@ -310,7 +310,7 @@ async def test_metrics_counts_by_risk_in_one_grouped_query(factory):
         await commit_verification(db, "b", "h", 90.0, "LOW_RISK", "APPROVE", {})
         await commit_verification(db, "c", "h", 10.0, "HIGH_RISK", "RESTRICT", {})
         m = await get_dashboard_metrics(db)
-    assert m == {"total_verifications": 3, "risk_distribution": {"LOW_RISK": 2, "MEDIUM_RISK": 0, "HIGH_RISK": 1}}
+    assert m == {"total_verifications": 3, "risk_distribution": {"LOW_RISK": 2, "MEDIUM_RISK": 0, "HIGH_RISK": 1, "UNKNOWN": 0}}
 
 
 def test_purge_removes_only_expired_media(tmp_path, monkeypatch):
