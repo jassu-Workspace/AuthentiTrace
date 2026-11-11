@@ -29,7 +29,7 @@ MIME_TO_EXTENSION = {
 }
 
 
-MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", str(50_000_000)))  # guards against decompression bombs
+MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", str(25_000_000)))  # decompression bombs; analysis needs several float copies of the pixels
 
 
 def matches_declared_type(content_type: str, head: bytes) -> bool:

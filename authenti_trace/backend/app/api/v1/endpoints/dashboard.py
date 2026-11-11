@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.database import BACKEND_DIR, get_db
+from app.security import rate_limit_heavy
 from app.models.ledger import VerificationRecord
 from app.services.drift import drift_status, histogram, psi, score_windows
 from app.services.ledger_service import REVIEW_CATEGORY, REVIEWABLE_ACTIONS, audit_chain, reviewed_ids
@@ -38,7 +39,7 @@ async def get_dashboard_metrics(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/audit", summary="Audit Tamper-Evident Ledger Integrity")
-async def audit_ledger(db: AsyncSession = Depends(get_db)):
+async def audit_ledger(db: AsyncSession = Depends(get_db), _caller: str = Depends(rate_limit_heavy)):
     """Walks the chain to ensure no database rows were changed, removed or reordered."""
     try:
         return await audit_chain(db)

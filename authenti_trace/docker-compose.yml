@@ -5,6 +5,7 @@ x-backend-env: &backend-env
   DATABASE_URL: postgresql+asyncpg://authentitrace:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/authentitrace
   CELERY_BROKER_URL: redis://redis:6379/0
   API_KEYS: ${API_KEYS:?set API_KEYS, for example reviewer:long-random-key}
+  REQUIRE_API_KEYS: "true"
   CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-http://localhost:3000}
   MEDIA_RETENTION_DAYS: ${MEDIA_RETENTION_DAYS:-30}
   FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
@@ -36,7 +37,9 @@ services:
     depends_on:
       db: {condition: service_healthy}
       redis: {condition: service_healthy}
-    ports: ["8000:8000"]
+    # Not published: callers reach the API through the web service. To call it directly, add
+    # ports: ["127.0.0.1:8000:8000"] and keep it behind your reverse proxy.
+    expose: ["8000"]
 
   worker:
     build: ./backend

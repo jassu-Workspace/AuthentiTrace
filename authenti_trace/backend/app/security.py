@@ -6,6 +6,8 @@ Unset API_KEYS means authentication is OFF. That is for local development only: 
 
 RATE_LIMIT_UPLOADS_PER_MINUTE (default 30) limits POST /jobs and POST /upload per caller.
 RATE_LIMIT_PER_MINUTE         (default 300) limits every other endpoint per caller.
+RATE_LIMIT_HEAVY_PER_MINUTE   (default 6) limits GET /dashboard/audit, which re-hashes the whole ledger.
+REQUIRE_API_KEYS=true         refuse to start when API_KEYS is empty (set it in production).
 Caller = API key label, else client IP. Behind a proxy, start uvicorn with --proxy-headers and
 --forwarded-allow-ips set to the proxy, or every request will look like it comes from the proxy.
 
@@ -99,11 +101,21 @@ async def rate_limit_general(request: Request, identity: str = Depends(require_a
     return identity
 
 
+async def rate_limit_heavy(request: Request, identity: str = Depends(require_api_key)) -> str:
+    """For endpoints that walk the whole ledger. Default 6 per minute per caller."""
+    _enforce(request, identity, "heavy", int(os.getenv("RATE_LIMIT_HEAVY_PER_MINUTE", "6")))
+    return identity
+
+
 async def rate_limit_uploads(request: Request, identity: str = Depends(require_api_key)) -> str:
     _enforce(request, identity, "uploads", int(os.getenv("RATE_LIMIT_UPLOADS_PER_MINUTE", "30")))
     return identity
 
 
-def warn_if_open() -> None:
-    if not auth_enabled():
-        logger.warning("API_KEYS is not set: authentication is OFF. Do not expose this server to the internet.")
+def check_startup() -> None:
+    """Fail closed in production: with REQUIRE_API_KEYS=true the server refuses to start without keys."""
+    if auth_enabled():
+        return
+    if os.getenv("REQUIRE_API_KEYS", "").lower() in ("1", "true", "yes"):
+        raise RuntimeError("REQUIRE_API_KEYS is set but API_KEYS is empty. Refusing to start without authentication.")
+    logger.warning("API_KEYS is not set: authentication is OFF. Do not expose this server to the internet.")

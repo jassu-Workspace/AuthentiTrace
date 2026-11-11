@@ -16,6 +16,7 @@ are placeholders, not targets: set real ones after your first measurement.
 | Operations | API keys, rate limits, upload content checks, `/health`, Prometheus `/ops/metrics`, drift check, runbooks, Dockerfiles, compose, CI |
 
 ## Needs you (cannot be done by code)
+0. **Put the web app behind a login.** It has none: the `/api` proxy gives every visitor the proxy key's rights (`docs/plan/security-review.md`, finding 1). Use SSO or basic auth at your reverse proxy before real users.
 1. **Pick the niche and buyer.** Read `docs/spec/problem-spec.md`. The niche there is a placeholder.
 2. **Provide labeled data.** Real and fake files with a `manifest.csv` (`backend/eval/README.md`). A few thousand, several generators, plus re-compressed and screenshot copies. Without it there is no accuracy number, and every score stays "uncalibrated".
 3. **Run the baseline**, then set real limits in `eval/thresholds.json` and the Phase 1 metric targets (`docs/plan/baseline.md`).

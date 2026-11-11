@@ -7,7 +7,7 @@ import uvicorn
 from app.database.database import engine
 from app.database.migrate import upgrade_to_head
 from app.api.v1.endpoints import upload, dashboard, reports, jobs, reviews, ops
-from app.security import rate_limit_general, warn_if_open
+from app.security import check_startup, rate_limit_general
 from app.services.job_runner import recover_jobs
 from app.services.media_service import purge_expired_media
 
@@ -25,7 +25,7 @@ def get_allowed_origins() -> list[str]:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    warn_if_open()
+    check_startup()
     await upgrade_to_head()  # schema is owned by Alembic migrations
     purge_expired_media()
     await recover_jobs()
