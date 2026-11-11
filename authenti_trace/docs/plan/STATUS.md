@@ -2,11 +2,11 @@
 
 Update after every finished task. Add proof (test output, build output, or diff) next to each completed item.
 
-Current phase: none started. Waiting for "start phase 0".
+Current phase: Phase 0 done on branch `phase-0-stabilize` (not pushed). Waiting for user decisions before Phases 1 and 2.
 
 | Phase | State | Branch | Proof / notes |
 |---|---|---|---|
-| 0 Stabilize | not started | — | — |
+| 0 Stabilize | done | phase-0-stabilize | 24 backend tests pass; ruff F clean; `npm run lint` 0 errors (1 `<img>` warning); `npm run build` ok; upload smoke test ok |
 | 1 Problem | not started | — | needs user: niche and buyer |
 | 2 Evaluation | not started | — | needs user: data |
 | 3 Architecture | not started | — | — |
@@ -30,3 +30,8 @@ Current phase: none started. Waiting for "start phase 0".
 
 ## Log
 - Plan created. No code changed.
+- Phase 0 executed. Closed audit findings 1, 5, 7, 9, 10, 12, 13, 14. Also closed the cleanup part of 2.
+- 0.3: tracking stopped for media and `.db` files. Git history still contains old media; purging it needs the user's OK (filter-repo, force-push).
+- 0.12: production without `NEXT_PUBLIC_API_URL` uses relative paths; documented in `frontend/VERCEL_DEPLOYMENT.md`. No code change.
+- Added: scoring returns `UNKNOWN` / `MANUAL_REVIEW` when every signal has zero confidence.
+- Not run: `securitymaxxing:diff`, a fresh-clone install test, Python 3.12 run (local Python is 3.14).
