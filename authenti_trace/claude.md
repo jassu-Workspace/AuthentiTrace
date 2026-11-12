@@ -188,7 +188,7 @@ npm run lint
 npx tsc --noEmit
 npm run build
 ```
-Both servers on Windows: `./s.ps1`. Full stack with Docker (never run yet): `docker compose up --build` (see `.env.example`).
+Both servers on Windows: `./s.ps1` (installs missing packages, waits for `/api/v1/health`). Flags: `-BackendOnly`, `-FrontendOnly`, `-NoBrowser`, `-BackendPort 8011` (when 8000 is taken), `-BrokerUrl redis://127.0.0.1:6379/0` (also starts a Celery worker). Full stack with Docker (never run yet): `docker compose up --build` (see `.env.example`).
 
 ---
 

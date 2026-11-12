@@ -25,7 +25,7 @@ cd authenti_trace/frontend
 npm install
 npm run dev
 ```
-Both on Windows: `authenti_trace/s.ps1`.
+Both on Windows: `authenti_trace/s.ps1` (flags: `-BackendOnly`, `-FrontendOnly`, `-NoBrowser`, `-BackendPort`, `-BrokerUrl`).
 
 ## Configuration
 | Variable | Used by | Default |

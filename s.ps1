@@ -2,7 +2,9 @@
 param(
     [switch]$BackendOnly,
     [switch]$FrontendOnly,
-    [switch]$NoBrowser
+    [switch]$NoBrowser,
+    [string]$BrokerUrl = '',
+    [int]$BackendPort = 8000
 )
 
 $ErrorActionPreference = 'Stop'
