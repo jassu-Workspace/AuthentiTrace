@@ -1,19 +1,21 @@
 import './globals.css'
 import { ReactNode } from 'react'
 import type { Metadata } from 'next'
-import { Fraunces, Manrope } from 'next/font/google'
+import localFont from 'next/font/local'
 import { SiteHeader } from '@/components/SiteHeader'
 
-const displayFont = Fraunces({
-  subsets: ['latin'],
+// Fonts are stored here so that a build never depends on the Google Fonts service.
+const displayFont = localFont({
+  src: './fonts/fraunces-latin.woff2',
   variable: '--font-display',
-  weight: ['500', '600', '700'],
+  weight: '500 700',
+  adjustFontFallback: 'Times New Roman',
 })
 
-const bodyFont = Manrope({
-  subsets: ['latin'],
+const bodyFont = localFont({
+  src: './fonts/manrope-latin.woff2',
   variable: '--font-body',
-  weight: ['400', '500', '600', '700'],
+  weight: '400 700',
 })
 
 export const metadata: Metadata = {

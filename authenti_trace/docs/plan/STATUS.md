@@ -133,11 +133,11 @@ Not checked: Docker, Postgres, Redis and Celery on Linux, S3 against a real buck
 
 - `backend/models/` holds V1 (`detector.onnx`, `detector.json`). Git ignores it. The app finds it without a setting.
 - V1 shows in each report with zero weight. It never changes a verdict. The `/v1` API still refuses it.
-- `npm run build` now uses webpack. Turbopack in Next 16.1.6 cannot read the current Google Fonts links.
+- The web app stores its fonts in `src/app/fonts`. Next 16.1.6 cannot read some Google Fonts links, which broke builds.
 - Reports and the `/v1` API share one loaded copy. The app refuses a model file that does not match its sidecar.
 - Live test on a throwaway database: 6 images reached a report, a corrupt file got 415, and the ledger audit was intact.
 - Measured on an i7-1255U: about 0.6 s per upload, 5.8 s for 8 at once, 3.3 GB resident and 4.3 GB peak.
-- 212 backend tests, Ruff F, ESLint, tsc and the webpack build pass.
+- 212 backend tests, Ruff F, ESLint, tsc and the web build pass.
 - To install V3, replace both files in `backend/models/` and restart the API and workers.
 
 ## V1 benchmark (2026-12-25)
