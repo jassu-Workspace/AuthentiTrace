@@ -2,7 +2,7 @@
 
 Update after every finished task. Add proof (test output, build output, or diff) next to each completed item.
 
-Current state (2026-12-25): phases 0-6 are on `main`, squashed into `59dd1f5`. Phases 1, 2 and 4 wait for user decisions and data. The branch names below are history.
+Current state (2026-12-25): phases 0-6 are on `main`, squashed into `e149329`. Phases 1, 2 and 4 wait for user decisions and data. The branch names below are history.
 
 ## Open findings (check of 2026-12-25)
 
@@ -11,7 +11,7 @@ Checked on Linux with Python 3.12 and Node 26, on a scratch copy. Passed: 135 ba
 | # | Finding | Evidence | Fix |
 |---|---|---|---|
 | 1 | **Default approval.** Images with no evidence of origin are approved. | Three computer-made images with no metadata (blank white, gradient, blurred noise) all got `APPROVE`, scores 82.76 to 90.72. This is a probe, not an error rate. Cause: Content, Reality and Behavioral signals return high scores at confidence 0.80 to 0.92 when they find nothing wrong (`heuristic_signals.py`). | Give "found nothing" low or zero confidence, so these files go to `MANUAL_REVIEW`. |
-| 2 | **Ledger race test is flaky on `main`.** | 3 of 20 runs failed. On `docs/project-plan`, 0 of 20 failed, with 16 writers instead of 8. | Bring `42eda77` to `main`. |
+| 2 | **Ledger race test is flaky on `main`.** | 3 of 20 runs failed. On `docs/project-plan`, 0 of 20 failed, with 16 writers instead of 8. | Bring `1742296` to `main`. |
 | 3 | **Vulnerable packages.** | pip-audit: Pillow 12.3.0 has 43 advisories, fixed in 13.0.0. npm audit (production): 7 packages, with `next` 16.1.6 rated critical. | Upgrade Pillow and Next.js, then rerun all checks. |
 | 4 | **Web image cannot build.** | `frontend/Dockerfile` copies `/app/public`; `frontend/public/` does not exist. Found by reading, not by a Docker run. | Remove that line or add the folder. |
 | 5 | **Some verdicts cannot be corrected.** | `POST /reviews/{id}` on an `APPROVE` row returned 422. `REVIEWABLE_ACTIONS` also leaves out `RESTRICT`. The missed-fake runbook depends on this call. | Allow a review of any verdict row that is not itself a review. |

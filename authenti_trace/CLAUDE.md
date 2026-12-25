@@ -107,7 +107,7 @@ Order rule: **measure first, then build models.** No training before the Phase 2
 | 5 | Product and frontend | 9-13 | Job status UI, plain explanations, review queue, verify-by-hash page, accuracy dashboard. |
 | 6 | Operations | 12-16, then ongoing | Monitoring, drift checks, monthly refresh, runbooks, security pass, load test. |
 
-**Status (2026-11-11): phases 0-6 are built, tested and squashed into one commit on `main` (`59dd1f5`).** The project was re-checked on 2026-12-25; open findings are in `docs/plan/STATUS.md`.
+**Status (2026-11-11): phases 0-6 are built, tested and squashed into one commit on `main` (`e149329`).** The project was re-checked on 2026-12-25; open findings are in `docs/plan/STATUS.md`.
 What is left is in `docs/HANDOFF.md`: labeled data, a trained model, registries, a web login, real Postgres and Docker runs.
 Phases 1, 2 and 4 cannot finish without the user's data and decisions. Do not invent data or numbers to close them.
 

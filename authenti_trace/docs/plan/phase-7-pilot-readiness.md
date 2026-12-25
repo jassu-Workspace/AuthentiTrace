@@ -33,7 +33,7 @@ After Task 2, **almost every ordinary photo goes to human review** until a train
 - Task 2 breaks exactly 7 tests, all in `test_forensic_signals.py`. Each one asserts the old behavior.
 - Pillow 13.0.0: 135 tests pass. One advisory remains (CVE-2026-137940), with no fixed version listed.
 - Next.js 16.5.3 plus `npm audit fix`: 0 production vulnerabilities; build and tsc pass; lint gives 1 new error.
-- `42eda77` cherry-picks with no conflict. `.gitattributes` clears the 122 false changes.
+- `1742296` cherry-picks with no conflict. `.gitattributes` clears the 122 false changes.
 
 ## Global Constraints
 
@@ -61,7 +61,7 @@ After Task 2, **almost every ordinary photo goes to human review** until a train
 - [ ] **Step 1:** Create the branch. Commit the current documentation changes, including root `CLAUDE.md` and this plan.
 - [ ] **Step 2:** Create `.gitattributes` with `* text=auto eol=lf`. Run `git add --renormalize .` and commit.
   Expected: `git status --short` prints nothing.
-- [ ] **Step 3:** Run `git cherry-pick 42eda77`.
+- [ ] **Step 3:** Run `git cherry-pick 1742296`.
 - [ ] **Step 4:** Run `test_writers_without_a_shared_lock_do_not_fork_the_chain` 20 times.
   Expected: 20 passes. `main` failed 3 of 20.
 
