@@ -1,0 +1,15 @@
+{
+  "accumulation": 4,
+  "architecture": "vit_l32_23",
+  "batch_per_gpu": 4,
+  "cover_all": true,
+  "epochs": 3,
+  "input_size": 512,
+  "learning_rate": 1e-05,
+  "minimum_per_subtype_split": 20,
+  "num_workers": 1,
+  "pretrained": true,
+  "require_two_gpus": true,
+  "seed": 1337,
+  "weight_decay": 0.05
+}

@@ -1,0 +1,19 @@
+{
+  "decision_policy": {
+    "approve": 0.99,
+    "automatic_decisions_enabled": true,
+    "interval": "Wilson 95%, independent source groups",
+    "max_error": 0.05,
+    "minimum_per_class": 100,
+    "reject": 0.29000000000000004
+  },
+  "gates": {
+    "max_ece": 0.05,
+    "max_error": 0.05,
+    "max_review_rate": 0.6,
+    "minimum_fake_recall": 0.8,
+    "minimum_test_per_subtype": 100
+  },
+  "original_logit_offset": 0.2611603373927219,
+  "temperature": 0.7672364302141588
+}

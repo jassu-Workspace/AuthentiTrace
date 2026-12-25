@@ -1,0 +1,5 @@
+# Large files stay out of git. Publish them as release assets or on a model hub.
+*.zip
+*.onnx
+*.pt
+donors.json

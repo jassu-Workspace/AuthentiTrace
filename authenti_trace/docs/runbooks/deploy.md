@@ -2,8 +2,8 @@
 
 ## First deploy (Docker Compose)
 1. Copy `.env.example` to `.env`. Set `POSTGRES_PASSWORD`, `API_KEYS` (label:key pairs, long random keys) and `BACKEND_API_KEY` (one of those keys).
-2. `docker compose up --build`. The API runs the database migrations at startup.
-3. Check: `curl http://localhost:8000/api/v1/health` returns `{"status":"ok"}`. Open `http://localhost:3000`.
+2. Fix the web image first: `frontend/Dockerfile` copies `public/`, which does not exist. Then run `docker compose up --build`. The API runs the database migrations at startup.
+3. Check: `curl http://localhost:3000/api/v1/health` returns `{"status":"ok"}`. This goes through the web proxy, because compose does not publish port 8000. Open `http://localhost:3000`.
 4. Put a TLS reverse proxy in front. Set `FORWARDED_ALLOW_IPS` to the proxy address so rate limits see real client IPs.
 5. Set `MEDIA_RETENTION_DAYS` (for example 30). Copy `ledger_anchor.jsonl` to storage the database admin cannot write (see `restore.md`).
 

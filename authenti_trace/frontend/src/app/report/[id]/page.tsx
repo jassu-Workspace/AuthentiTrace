@@ -200,6 +200,7 @@ export default function ReportPage() {
             signals.map((sig, i) => {
               const label = signalLabel(sig.plugin_name)
               const silent = sig.confidence <= 0
+              const advisory = silent && typeof sig.metadata?.p_real === 'number' // experimental model: shown, not counted
               const found = facts(sig)
               return (
                 <article key={sig.plugin_name || i} className="telemetry-row animate-stagger-item" style={{ animationDelay: `${i * 60}ms` }}>
@@ -207,7 +208,7 @@ export default function ReportPage() {
                     <strong>{label.title}</strong>
                     <span className="telemetry-score-chip">
                       {silent ? (
-                        <span className="evidence-none">No evidence</span>
+                        <span className="evidence-none">{advisory ? 'Not counted' : 'No evidence'}</span>
                       ) : (
                         <>Score <strong className={sig.score > 50 ? 'score-positive' : 'score-danger'}>{Number(sig.score).toFixed(0)}</strong></>
                       )}
@@ -221,7 +222,7 @@ export default function ReportPage() {
                   )}
 
                   <div className="telemetry-row-foot">
-                    <span>{confidenceLabel(Number(sig.confidence || 0))} ({(Number(sig.confidence || 0) * 100).toFixed(0)}%)</span>
+                    <span>{advisory ? 'Experimental, no weight in the verdict' : confidenceLabel(Number(sig.confidence || 0))} ({(Number(sig.confidence || 0) * 100).toFixed(0)}%)</span>
                     <meter className="confidence-meter" min={0} max={1} value={Number(sig.confidence || 0)} aria-label={`Confidence ${(Number(sig.confidence || 0) * 100).toFixed(0)} percent`} />
                   </div>
 

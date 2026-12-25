@@ -1,4 +1,8 @@
+import os
+
 import pytest
+
+os.environ["IMAGE_MODEL_PATH"] = ""  # tests must not load the large model installed in backend/models
 
 from app.services import ledger_service
 

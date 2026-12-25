@@ -11,3 +11,8 @@ Measures the pipeline on labeled media. No database writes.
 
 Never tune on `test`. Report it once, at the end of a model change.
 Do not fill the dataset with files produced by this repo's own heuristics: that measures nothing.
+
+## Public benchmark
+`python -m eval.external_benchmark prepare` downloads pinned test images (about 0.4 GB, git-ignored) and writes `eval/data/external/manifest.csv`.
+Run `eval.run_eval` on its `test` split, then `python -m eval.external_benchmark report <result.json>`.
+V3 uses Columbia and COVERAGE as its final test. Never train or tune on them. V1 results: `docs/plan/baseline.md`.

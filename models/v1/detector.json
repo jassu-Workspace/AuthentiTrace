@@ -1,0 +1,59 @@
+{
+  "architecture": "vit_l32_23",
+  "calibrated": true,
+  "checkpoint_sha256": "212f3f566e8b11772394253fef580431b4102e3b84300e33a5795511c5e2c441",
+  "confidence": 0.0,
+  "dataset_digest": "5499f1b378144703ebaba7ae363543e4b29003d4d69d279910974dd5fb0cbaa6",
+  "decision_policy": {
+    "approve": 0.938,
+    "automatic_decisions_enabled": true,
+    "interval": "Wilson 95%, independent source groups",
+    "max_error": 0.05,
+    "minimum_per_class": 100,
+    "reject": 0.172
+  },
+  "external_validation_complete": false,
+  "input_size": [
+    512,
+    512
+  ],
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "model_sha256": "7743d6066825450e522b1c0c21d35e81611ae53186d46ef67c9be08bec71d5d0",
+  "output_kind": "probabilities",
+  "parity_max_abs_error": 1.1324882507324219e-06,
+  "python_version": "3.13.16",
+  "quality_gate_passed": false,
+  "real_index": 0,
+  "release_status": "experimental",
+  "research_only": true,
+  "scope_complete": true,
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "supported_categories": [
+    "ai_generated",
+    "brightness",
+    "copy_move",
+    "face_morph",
+    "face_swap",
+    "inpainting",
+    "original",
+    "real_world_edit",
+    "recompression",
+    "resize",
+    "retouching",
+    "splicing"
+  ],
+  "temperature": 1.5112627376931265,
+  "test_report_sha256": "5437933144b7020932978e3330ad372a03f4614b69bd3cd4219f51d3328c7c95",
+  "torch_version": "2.11.0+cu130",
+  "torchvision_version": "0.26.0+cu130",
+  "trainable_parameters": 293128194,
+  "version": "authentitrace-vit-l32-23-212f3f566e8b"
+}

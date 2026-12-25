@@ -1,5 +1,7 @@
 # Runbook: a fake was approved (or a real file was blocked)
 
+> **Known gap:** step 2 works only for `FLAG` and `MANUAL_REVIEW` rows. For `APPROVE` and `RESTRICT` rows, which are the cases this runbook is about, the API returns 422 (`docs/plan/STATUS.md`, finding 5). Until that is fixed, write the decision, the record id and the reviewer in your incident log, then continue with step 3.
+
 1. **Confirm.** Open the report (`/report/<id>`) and the verify page (`/verify?id=<id>`). Confirm the record is intact. If the proof fails, treat it as a tampering incident instead and stop here: preserve the database and anchor file, then follow `restore.md`.
 2. **Record the human decision.** Open the review queue or call `POST /api/v1/reviews/<id>` with `reject` (or `approve`) and a note. This adds a new ledger row. The original row stays as it was, which is the point.
 3. **Find the same file.** Search by hash on the verify page, or `GET /api/v1/reports/by-hash/<sha256>`. List every record for it and for near copies you can identify.

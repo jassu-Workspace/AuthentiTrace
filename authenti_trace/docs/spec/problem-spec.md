@@ -1,6 +1,6 @@
 # Problem spec (DRAFT — needs user approval)
 
-Status: **provisional.** Claude chose the niche below as a default so Phases 2-3 are not blocked. The user must confirm or replace it (task 1.1). Competitor facts are **not verified** yet (task 1.4 research pending).
+Status: **provisional.** Claude chose the niche below as a default so Phases 2-3 are not blocked. The user must confirm or replace it (task 1.1). Competitor notes are in `competitors.md`; they come from vendor pages and are **not verified**.
 
 ## 1. Niche and buyer (provisional default)
 
@@ -58,7 +58,7 @@ No number is invented here. Phase 2 measures the baseline, then these targets ar
 
 ## 7. Competitive edge (hypothesis, unverified)
 
-Many detectors return a score with no record. AuthentiTrace's claimed edge is the pairing: a verdict plus a tamper-evident ledger a third party can audit, and an explicit `UNSURE` outcome. To verify: C2PA tooling, commercial deepfake-detection vendors, and open-source detectors. Research is pending (task 1.4).
+Many detectors return a score with no record. AuthentiTrace's claimed edge is the pairing: a verdict plus a tamper-evident ledger a third party can audit, and an explicit `UNSURE` outcome. `competitors.md` covers two commercial vendors and C2PA. Open-source detectors are not covered yet.
 
 ## 8. Open decisions for the user
 1. Approve or change the niche and buyer.

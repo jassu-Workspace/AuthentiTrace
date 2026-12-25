@@ -37,15 +37,20 @@ The product value is the combination: a verdict plus a tamper-evident record of 
 ### What exists (after phases 0-6; see docs/plan/STATUS.md and docs/HANDOFF.md)
 - **Backend:** FastAPI, SQLAlchemy async with Alembic migrations, SQLite by default or Postgres (`DATABASE_URL`, untested on real Postgres), Celery + Redis workers when `CELERY_BROKER_URL` is set (otherwise an in-process runner), local or S3 media store.
 - **Endpoints:** `/api/v1/jobs` (202 + polling), `/upload` (older blocking call), `/reports/{id}`, `/reports/{id}/proof`, `/reports/by-hash/{hash}`, `/reviews`, `/dashboard/{metrics,audit,quality}`, `/ops/metrics`, public `/health`. API keys (`API_KEYS`) and rate limits on everything except `/health`.
-- **Signals:** Content, Reality (real C2PA check), Behavioral, Network, Integrity, plus an optional ONNX detector (`IMAGE_MODEL_PATH`). A signal with no evidence has confidence 0. The scoring engine abstains (MANUAL_REVIEW) on too little evidence or strong disagreement. Limits are uncalibrated placeholders.
+- **Signals:** Content, Reality (real C2PA check), Behavioral, Network, Integrity, plus an ONNX image detector loaded from `backend/models/` or `IMAGE_MODEL_PATH`. V1 is installed locally with zero weight. A signal with no evidence has confidence 0. The scoring engine abstains (MANUAL_REVIEW) on too little evidence or strong disagreement. Limits are uncalibrated placeholders.
 - **Ledger:** `seq`, versioned hash (v2), unique seq/previous_hash fork guard, anchor file (deleted-tail detection), review decisions as new rows, backup/restore tool.
 - **Frontend:** Next.js 16 with job-status upload, plain-language report, review queue, verify page, quality dashboard, and an `/api` server proxy that adds the key. No user login yet.
-- **Measurement:** `backend/eval` (metrics, locked splits, attacks, calibration and fusion fitting). No labeled data yet, so no baseline.
+- **Measurement:** `backend/eval` (metrics, locked splits, attacks, calibration and fusion fitting). `eval/external_benchmark.py` runs the first labeled benchmark. Results: `docs/plan/baseline.md`. There are no labeled claim photos yet.
 - **Ops:** Dockerfiles, docker-compose (never run), CI workflow, runbooks in `docs/runbooks`.
-- **Tests:** 135 backend tests; frontend lint, tsc and build clean.
+- **Tests:** 215 backend tests; frontend lint, tsc and build clean (re-checked on Linux with Python 3.12 on 2026-12-25).
 
 ### What is still weak
-- Detection is rule-based unless a model is configured; a fake with stripped metadata can still be approved. No labeled data, no measured error rates, scores uncalibrated.
+- **Measured on 2026-12-25 (`docs/plan/baseline.md`): the app approved 480 of 480 fakes.** All 1,526 benchmark images got the same score, 90.72.
+- V1 alone is no better than a coin flip on real edits: ROC-AUC 0.46 on splicing and 0.50 on copy-move. It scored 99.6% of reshared real photos as probably fake. Keep it at zero weight.
+- Verdicts are rule-based and uncalibrated. Never tune on the benchmark images.
+- **V3 failed its final test on Kaggle:** ROC-AUC 0.995 on validation but 0.556 on unseen sources, with 9.8% of fakes caught. Do not give it weight. Judge every model on unseen sources, never on validation scores.
+- **The system approves by default.** A blank white JPEG gets `APPROVE` with score 82.76. `ContentSignal`, `RealitySignal` and `BehavioralSignal` return high scores with confidence 0.80 to 0.92 when they find nothing wrong, and `RealitySignal` does so even when all metadata is missing. This breaks the rules in sections 3 and 8. See finding 1 in `docs/plan/STATUS.md`.
+- A human can review only `MANUAL_REVIEW` and `FLAG` rows. An `APPROVE` or `RESTRICT` verdict cannot be corrected through the API.
 - Registries are empty. Video and audio have no detector (they go to human review).
 - The web app has no user login (see docs/plan/security-review.md, finding 1).
 
@@ -102,7 +107,7 @@ Order rule: **measure first, then build models.** No training before the Phase 2
 | 5 | Product and frontend | 9-13 | Job status UI, plain explanations, review queue, verify-by-hash page, accuracy dashboard. |
 | 6 | Operations | 12-16, then ongoing | Monitoring, drift checks, monthly refresh, runbooks, security pass, load test. |
 
-**Status (2026-11-11): phases 0-6 are built, tested and squashed into one commit on `main` (`59dd1f5`).**
+**Status (2026-11-11): phases 0-6 are built, tested and squashed into one commit on `main` (`59dd1f5`).** The project was re-checked on 2026-12-25; open findings are in `docs/plan/STATUS.md`.
 What is left is in `docs/HANDOFF.md`: labeled data, a trained model, registries, a web login, real Postgres and Docker runs.
 Phases 1, 2 and 4 cannot finish without the user's data and decisions. Do not invent data or numbers to close them.
 
@@ -120,6 +125,8 @@ Full detail:
 ---
 
 ## 5. Architecture target
+
+The code has this shape today, with SQLite and an in-process job runner as the defaults. Postgres has never been run.
 
 ```
 Client -> API (FastAPI) -> save file (object storage) -> job queue (Redis/Celery)
@@ -160,14 +167,15 @@ Design rules:
 
 Backend (run from `backend/`):
 ```bash
-python -m pip install -r requirements-dev.txt
+uv venv -p 3.12 .venv && source .venv/bin/activate   # .venv is git-ignored
+uv pip install -r requirements-dev.txt ruff          # ruff is not in requirements-dev.txt; CI installs it separately
 python -m pytest -q --basetemp=.pytest_tmp
 python -m ruff check app alembic tests eval scripts --select F
 python -m uvicorn app.main:app --reload --port 8000
 ```
 Workers, migrations, operations (from `backend/`):
 ```bash
-python -m celery -A app.celery_app worker -l info -P solo
+python -m celery -A app.celery_app worker -l info    # add -P solo on Windows
 python -m alembic upgrade head
 python -m app.services.drift_check
 python -m app.services.backup backup --to backups/today
@@ -182,13 +190,13 @@ python -m eval.run_attacks --manifest eval/data/manifest.csv --split val
 ```
 Frontend (from `frontend/`):
 ```bash
-npm install
+npm ci
 npm run dev
 npm run lint
 npx tsc --noEmit
 npm run build
 ```
-Both servers on Windows: `./s.ps1` (installs missing packages, waits for `/api/v1/health`). Flags: `-BackendOnly`, `-FrontendOnly`, `-NoBrowser`, `-BackendPort 8011` (when 8000 is taken), `-BrokerUrl redis://127.0.0.1:6379/0` (also starts a Celery worker). Full stack with Docker (never run yet): `docker compose up --build` (see `.env.example`).
+Both servers, on Windows only: `./s.ps1` (installs missing packages, waits for `/api/v1/health`). Flags: `-BackendOnly`, `-FrontendOnly`, `-NoBrowser`, `-BackendPort 8011` (when 8000 is taken), `-BrokerUrl redis://127.0.0.1:6379/0` (also starts a Celery worker). On Linux, start the backend and the frontend in two terminals. Full stack with Docker: `docker compose up --build` (see `.env.example`). It has never been run, and the web image cannot build yet (section 10).
 
 ---
 
@@ -215,14 +223,17 @@ Both servers on Windows: `./s.ps1` (installs missing packages, waits for `/api/v
 
 ## 10. Known hazards
 
-- `pytest` on this machine can crash on temp cleanup (`PermissionError`). Use `--basetemp=.pytest_tmp` and delete it afterwards.
-- Local Python is 3.14; CI and Docker use 3.12. Check library wheels before adding ML packages.
-- `gh` is not on PATH here: use `C:\Program Files\GitHub CLI\gh.exe`.
+- The project moved from Windows to Linux. The working tree still has CRLF line endings and git holds LF, so `git status` lists files that have no real change. Use `git diff --ignore-space-at-eol`, and stage files by name, never with `git add -A`.
+- File names are case-sensitive on Linux, but this clone has `core.ignorecase=true`. Rename case with `git mv`.
+- System Python is 3.14; CI and Docker use 3.12. Use the 3.12 virtual environment above.
+- On Windows, `pytest` can crash on temp cleanup (`PermissionError`). Use `--basetemp=.pytest_tmp` and delete it afterwards.
+- `frontend/Dockerfile` copies `/app/public`, but `frontend/public/` does not exist, so that build step fails.
+- Known advisories (scan of 2026-12-25): Pillow 12.3.0 (fixed in 13.0.0) and Next.js 16.1.6 (npm offers 16.5.3). Pillow parses untrusted uploads.
 - Long Bash commands that mix heredocs and Python code often fail to parse. Write files with the Write tool and run patch scripts instead.
 - The API port 8000 is not published by `docker-compose.yml` on purpose. The web app has no user login (`docs/plan/security-review.md`, finding 1).
 - Never commit `backend/storage/`, `*.db`, `ledger_anchor.jsonl`, `.env`. They are in `.gitignore`. Delete the anchor file together with the database it belongs to.
 - Scoring limits (`SCORING_MIN_EVIDENCE`, `SCORING_MAX_DISAGREEMENT`, `DHASH_MAX_DISTANCE`) and the confidence of each heuristic are uncalibrated placeholders.
-- The flaky-ledger-test fix (retry with backoff) may exist only on branch `docs/project-plan`: check `git log main -- backend/app/services/ledger_service.py`.
+- `test_writers_without_a_shared_lock_do_not_fork_the_chain` is flaky on `main` (3 failures in 20 runs): five commit attempts are too few when many writers collide. Commit `42eda77` on `docs/project-plan` raises it to 25 with backoff (0 failures in 20 runs). It is not on `main`.
 
 ## 11. Related files
 
@@ -231,4 +242,4 @@ Both servers on Windows: `./s.ps1` (installs missing packages, waits for `/api/v
 - `docs/spec/` — problem spec (placeholder niche) and competitor notes.
 - `backend/CLAUDE.md` — backend layout and rules.
 - `frontend/CLAUDE.md` — frontend layout and rules.
-- Legacy docs (`AUTHENTITRACE_25_PAGE_MASTER_DOCUMENTATION.md`, `COMPLETE_TECHNICAL_DOCUMENTATION.md`, `gemini.md`) describe a stack that is not built. Phase 0 moves them to `docs/archive/`.
+- `docs/archive/` — old documents. They describe a stack that is not built, or routes that have changed. Do not use them as a source.

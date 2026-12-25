@@ -6,7 +6,7 @@ import uvicorn
 
 from app.database.database import engine
 from app.database.migrate import upgrade_to_head
-from app.api.v1.endpoints import upload, dashboard, reports, jobs, reviews, ops
+from app.api.v1.endpoints import upload, dashboard, reports, jobs, reviews, ops, openai
 from app.security import check_startup, rate_limit_general
 from app.services.job_runner import recover_jobs
 from app.services.media_service import purge_expired_media
@@ -57,6 +57,8 @@ app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["Background Jobs"],
 app.include_router(reviews.router, prefix="/api/v1/reviews", tags=["Human Review"], dependencies=protected)
 app.include_router(reports.router, prefix="/api/v1/reports", tags=["Explainability Reports"], dependencies=protected)
 app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["Monitoring Dashboard"], dependencies=protected)
+app.add_exception_handler(openai.OpenAIError, openai.error_response)
+app.include_router(openai.router, prefix="/v1", tags=["OpenAI-compatible image classification"])
 
 if __name__ == "__main__":
     uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)

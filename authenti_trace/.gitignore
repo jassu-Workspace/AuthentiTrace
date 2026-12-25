@@ -18,6 +18,9 @@ outputs/
 **/eval/data/
 **/eval/results/
 
+# Model weights (large; installed by hand)
+backend/models/
+
 # Secrets
 .env
 .env.*

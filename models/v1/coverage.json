@@ -1,0 +1,58 @@
+{
+  "calibration": {
+    "ai_generated": 2513,
+    "brightness": 1717,
+    "copy_move": 1717,
+    "face_morph": 1456,
+    "face_swap": 1456,
+    "inpainting": 1717,
+    "original": 3452,
+    "real_world_edit": 184,
+    "recompression": 1717,
+    "resize": 1717,
+    "retouching": 1456,
+    "splicing": 1717
+  },
+  "test": {
+    "ai_generated": 2428,
+    "brightness": 1640,
+    "copy_move": 1640,
+    "face_morph": 1415,
+    "face_swap": 1415,
+    "inpainting": 1640,
+    "original": 3301,
+    "real_world_edit": 175,
+    "recompression": 1640,
+    "resize": 1640,
+    "retouching": 1415,
+    "splicing": 1640
+  },
+  "train": {
+    "ai_generated": 16693,
+    "brightness": 11461,
+    "copy_move": 11461,
+    "face_morph": 9696,
+    "face_swap": 9696,
+    "inpainting": 11461,
+    "original": 23068,
+    "real_world_edit": 1269,
+    "recompression": 11461,
+    "resize": 11461,
+    "retouching": 9696,
+    "splicing": 11461
+  },
+  "val": {
+    "ai_generated": 2366,
+    "brightness": 1682,
+    "copy_move": 1682,
+    "face_morph": 1433,
+    "face_swap": 1433,
+    "inpainting": 1682,
+    "original": 3379,
+    "real_world_edit": 172,
+    "recompression": 1682,
+    "resize": 1682,
+    "retouching": 1433,
+    "splicing": 1682
+  }
+}
