@@ -228,12 +228,11 @@ Both servers, on Windows only: `./s.ps1` (installs missing packages, waits for `
 - System Python is 3.14; CI and Docker use 3.12. Use the 3.12 virtual environment above.
 - On Windows, `pytest` can crash on temp cleanup (`PermissionError`). Use `--basetemp=.pytest_tmp` and delete it afterwards.
 - `frontend/Dockerfile` copies `/app/public`, but `frontend/public/` does not exist, so that build step fails.
-- Known advisories (scan of 2026-12-25): Pillow 12.3.0 (fixed in 13.0.0) and Next.js 16.1.6 (npm offers 16.5.3). Pillow parses untrusted uploads.
+- Known advisories (scan of 2026-12-25): Next.js 16.1.6 (npm offers 16.5.3). Pillow parses untrusted uploads.
 - Long Bash commands that mix heredocs and Python code often fail to parse. Write files with the Write tool and run patch scripts instead.
 - The API port 8000 is not published by `docker-compose.yml` on purpose. The web app has no user login (`docs/plan/security-review.md`, finding 1).
 - Never commit `backend/storage/`, `*.db`, `ledger_anchor.jsonl`, `.env`. They are in `.gitignore`. Delete the anchor file together with the database it belongs to.
 - Scoring limits (`SCORING_MIN_EVIDENCE`, `SCORING_MAX_DISAGREEMENT`, `DHASH_MAX_DISTANCE`) and the confidence of each heuristic are uncalibrated placeholders.
-- `test_writers_without_a_shared_lock_do_not_fork_the_chain` is flaky on `main` (3 failures in 20 runs): five commit attempts are too few when many writers collide. Commit `42eda77` on `docs/project-plan` raises it to 25 with backoff (0 failures in 20 runs). It is not on `main`.
 
 ## 11. Related files
 
