@@ -24,8 +24,8 @@ CURRENT_HASH_VERSION = 2
 # Serializes writers inside one process. Across processes the unique seq and
 # previous_hash columns make a second writer fail; commit_verification then retries on the new head.
 _commit_lock = asyncio.Lock()
-MAX_COMMIT_ATTEMPTS = 25
-COMMIT_BACKOFF_SECONDS = 0.004
+MAX_COMMIT_ATTEMPTS = 25  # many writers can collide on one head; each loses at most a few times with the backoff below
+COMMIT_BACKOFF_SECONDS = 0.004  # random wait of up to attempt * this, so colliding writers stop retrying in lockstep
 
 # Every committed head is appended here. The audit compares the database to it, so deleting
 # the last rows is detected. Empty string disables it.
